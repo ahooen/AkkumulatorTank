@@ -680,7 +680,12 @@ label.ex-r>span{flex:1;min-width:0}
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 62;   // v62 (26.11.2026): brønnmodellen har fått et ledd for kald brønn (WELL.kald). Når vannet i hullet
+const APP_VERSION = 63;   // v63 (9.12.2026): Homey-ID og API-nøkkel lagres i tillegg i IndexedDB, og hentes derfra hvis
+                          // localStorage er tom eller ikke kunne skrives (fullt lager, eller iPhone-hjemskjermen startet
+                          // appen på nytt). Lagringen bes gjort varig (navigator.storage.persist). «Last ned» i eksporten
+                          // bruker delingsarket på iPhone (navigator.share med fil), så appen ikke navigerer bort til
+                          // blob-adressen og lastes på nytt. Under ⚙ står det om nøkkelen er lagret på enheten.
+                          // v62 (26.11.2026): brønnmodellen har fått et ledd for kald brønn (WELL.kald). Når vannet i hullet
                           // er under 5,5 °C, øker motstanden til væsken med k·(5,5 − T_fyll): grunnvannet sirkulerer dårligere
                           // nær 4 °C, og HXi-35 blir tyktflytende. Uten leddet var prognosen 0,22–0,27 K for varm ved 20–30 W/m,
                           // også rett etter ny tilpasning. Eksport 26.11: avvik 91 → 69 mK; prognose fra 18.11, 22.11 og 25.11
@@ -2717,8 +2722,60 @@ const sv  = (k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
 const lv  = k=>{try{return localStorage.getItem(k)}catch(_){return null}};
 // v62: lagres bare når begge feltene er fylt ut, og bare etter en vellykket henting (doFetch). Før ble feltene lagret
 // ved hver henting, også tomme, så et tomt felt kunne overskrive den lagrede nøkkelen.
-const savCfg=()=>{const i=document.getElementById('hid').value.trim(),k=document.getElementById('hkey').value.trim();if(i&&k){sv('hid',i);sv('hkey',k);}};
-const lodCfg=()=>{const i=lv('hid'),k=lv('hkey');if(i)document.getElementById('hid').value=i;if(k)document.getElementById('hkey').value=k};
+// v63: feltene lagres også i IndexedDB. Var localStorage full (alle sider på samme github.io-adresse deler lageret)
+// eller tømt da appen startet på nytt etter eksporten, ble nøkkelen borte. sv() gir nå beskjed om skrivingen feilet;
+// da ryddes de største hurtiglagrene (de hentes på nytt fra Homey) og det prøves én gang til.
+const svOk=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(_){return false}};
+const CFG_DB='varmesystem-cfg';
+function cfgDb(){
+  return new Promise((ok,feil)=>{
+    if(!window.indexedDB) return feil(new Error('ingen IndexedDB'));
+    const r=indexedDB.open(CFG_DB,1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('cfg');
+    r.onsuccess=()=>ok(r.result); r.onerror=()=>feil(r.error);
+  });
+}
+async function cfgDbSkriv(o){
+  try{ const db=await cfgDb(); await new Promise((ok,feil)=>{const t=db.transaction('cfg','readwrite');t.objectStore('cfg').put(o,'tilkobling');t.oncomplete=ok;t.onerror=()=>feil(t.error);}); db.close(); return true; }
+  catch(_){ return false; }
+}
+async function cfgDbLes(){
+  try{ const db=await cfgDb(); const v=await new Promise((ok,feil)=>{const r=db.transaction('cfg','readonly').objectStore('cfg').get('tilkobling');r.onsuccess=()=>ok(r.result);r.onerror=()=>feil(r.error);}); db.close(); return v||null; }
+  catch(_){ return null; }
+}
+let _cfgLagret={ls:false,db:false};
+function visCfgStatus(){
+  const v=document.getElementById('cfver'); if(!v) return;
+  const n=_cfgLagret.ls||_cfgLagret.db;
+  v.textContent='Versjon '+APP_VERSION+(n?' · nøkkel lagret på enheten':' · nøkkel ikke lagret');
+}
+const savCfg=()=>{
+  const i=document.getElementById('hid').value.trim(),k=document.getElementById('hkey').value.trim();
+  if(!i||!k) return;
+  let ls=lv('hid')===i&&lv('hkey')===k;
+  if(!ls){
+    ls=svOk('hid',i)&&svOk('hkey',k);
+    if(!ls){ for(const x of ['dtCache','trtCache','trtUtv','trtTreff','kjoleCache','brineCache']){try{localStorage.removeItem(x)}catch(_){}}
+             ls=svOk('hid',i)&&svOk('hkey',k); }
+  }
+  _cfgLagret.ls=ls;
+  if(!_cfgLagret.db||_cfgLagret.dbI!==i||_cfgLagret.dbK!==k)
+    cfgDbSkriv({hid:i,hkey:k,t:Date.now()}).then(ok=>{_cfgLagret.db=ok;if(ok){_cfgLagret.dbI=i;_cfgLagret.dbK=k;}visCfgStatus();});
+  if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+  visCfgStatus();
+};
+const lodCfg=()=>{const i=lv('hid'),k=lv('hkey');if(i)document.getElementById('hid').value=i;if(k)document.getElementById('hkey').value=k;_cfgLagret.ls=!!(i&&k)};
+// Reserve: mangler noe i feltene etter lodCfg, hentes det fra IndexedDB og skrives tilbake til localStorage.
+async function lodCfgDb(){
+  const c=await cfgDbLes(); if(!c||!c.hid||!c.hkey) { visCfgStatus(); return false; }
+  _cfgLagret.db=true; _cfgLagret.dbI=c.hid; _cfgLagret.dbK=c.hkey;
+  const hi=document.getElementById('hid'), hk=document.getElementById('hkey');
+  let fylt=false;
+  if(!hi.value.trim()){hi.value=c.hid;fylt=true;}
+  if(!hk.value.trim()){hk.value=c.hkey;fylt=true;}
+  if(fylt){ svOk('hid',hi.value.trim()); svOk('hkey',hk.value.trim()); }
+  visCfgStatus(); return fylt;
+}
 
 let _lastSts='', _lastStsT='', _failCount=0, _savCounter=0;
 function setStatus(txt,type){
@@ -5421,9 +5478,24 @@ function eksportKopier(){
 }
 function eksportLastNed(){
   if (!eksportTekst) return;
+  const navn = 'nibe-eksport-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
+  // v63: på iPhone (hjemskjerm) navigerte blob-lenken bort fra appen, som så ble lastet på nytt.
+  // Delingsarket lar deg lagre i Filer eller sende rett til Claude uten å forlate siden.
+  try {
+    const fil = new File([eksportTekst], navn, { type: 'application/json' });
+    if (navigator.canShare && navigator.share && navigator.canShare({ files: [fil] })) {
+      navigator.share({ files: [fil], title: navn }).catch(e => {
+        if (e && e.name !== 'AbortError') eksportBlob(navn);
+      });
+      return;
+    }
+  } catch (_) {}
+  eksportBlob(navn);
+}
+function eksportBlob(navn){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([eksportTekst], { type: 'application/json' }));
-  a.download = 'nibe-eksport-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
+  a.download = navn;
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
@@ -5438,10 +5510,11 @@ render(
   false
 );
 setStatus('Demo · Fyll inn tilkobling');
-setTimeout(doFetch,400);
+// v63: mangler nøkkelen i localStorage, hentes den fra IndexedDB før første henting
+lodCfgDb().finally(()=>setTimeout(doFetch,400));
 
-// Vis versjonsnummer i innstillinger-skuffen
-(function(){ const v=document.getElementById('cfver'); if(v) v.textContent='Versjon '+APP_VERSION; })();
+// Vis versjonsnummer i innstillinger-skuffen (og om nøkkelen er lagret)
+visCfgStatus();
 </script>
 </body>
 </html>
