@@ -680,7 +680,14 @@ label.ex-r>span{flex:1;min-width:0}
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 63;   // v63 (9.12.2026): Homey-ID og API-nøkkel lagres i tillegg i IndexedDB, og hentes derfra hvis
+const APP_VERSION = 64;   // v64 (10.12.2026): brønntilpasningen leser også nibe_trt_stillarkiv fra det nye HomeyScriptet
+                          // nibe_stillarkiv, en egen kopi av stillstandsdøgnene og døgnhistorikken. nibe_trt_arkiv (nibe_bronn 1.3)
+                          // holder 120 døgn i alt og har ingen sikkerhetskopi: kan det ikke leses, starter det tomt og skrives over.
+                          // Uten stillstandsmålinger underkjennes tilpasningen og T₀ faller ≈ 1 K. Lagrede blokker brukes bare der de ikke
+                          // overlapper vinduet eller nibe_trt_arkiv, og høyst de WELL.maksSeg nyeste periodene tas med.
+                          // Statuslinja varsler når stillstandsarkivet ikke er oppdatert på 3 døgn. Resultatet er likt v63 så
+                          // lenge arkivene er like (eksport 10.12: λ 4,547, T₀ 8,969).
+                          // v63 (9.12.2026): Homey-ID og API-nøkkel lagres i tillegg i IndexedDB, og hentes derfra hvis
                           // localStorage er tom eller ikke kunne skrives (fullt lager, eller iPhone-hjemskjermen startet
                           // appen på nytt). Lagringen bes gjort varig (navigator.storage.persist). «Last ned» i eksporten
                           // bruker delingsarket på iPhone (navigator.share med fil), så appen ikke navigerer bort til
@@ -4066,6 +4073,9 @@ const WELL = {
   // (stillstandene gir 8,96–9,01 °C). Terskelen er valgt fra en profil 4,5–6,5 °C på eksportene 18.11, 25.11
   // og 26.11: 5,5 °C ga lavest prognosefeil (tester/bronn_v62_prof.js). Endres T₀ mer enn ≈ 0,3 K, oppdater Tref.
   kald: { T: 5.5, Tref: 9.0 },
+  // v64: høyst så mange arkivperioder (nyeste først) i tilpasningen, så regnetiden ikke vokser med årene.
+  // Hver periode gir to parametre og en egen simulering (≈ 10 døgn ≈ +10 % tid).
+  maksSeg: 6,
 };
 
 // Eksponentialintegralet E1. Rekke for x<1, rasjonal tilnærming
@@ -4501,7 +4511,7 @@ function trtToBins(t){
     else if (sm.has(i)) bins.push([i, t.q[i] / 10, t.q[i] / 10, sm.get(i) / 100, 1, 0, 1]);   // stillstand
     else bins.push([i, t.q[i] / 10, 0, null, 0, 0, 0]);
   }
-  return { base: t.base, binSec: t.binSec || 900, bins: bins, hist: t.hist || null };
+  return { base: t.base, binSec: t.binSec || 900, bins: bins, hist: t.hist ? histFlett(t.hist) : null };
 }
 
 // ═══════════════════════════════════════════
@@ -4531,12 +4541,16 @@ const WELLX = {
 let trtData = null, trtErr = null, trtLast = 0, trtFit = null, trtFitPrev = null, wellBusy = false;
 let trtArkiv = null;                       // perioder med stillstandsmålinger, fra «nibe_trt_arkiv»
 const ARKIV_VAR = 'nibe_trt_arkiv';
+// v64: varig kopi av stillstandsdøgnene og døgnhistorikken, fra HomeyScript nibe_stillarkiv (én gang i døgnet)
+let trtStill = null;
+const STILL_VAR = 'nibe_trt_stillarkiv';
 let trtKap = null;                         // stabile perioder fra brønnscriptet v2.9, «nibe_trt_kapasitet»
 let trtKapSjekk = null;                    // { funnet, t } – for statusteksten når variabelen mangler
 const KAP_VAR = 'nibe_trt_kapasitet';
 try { const c = localStorage.getItem('trtKap'); if (c) { const p = JSON.parse(c); if (p && p.v === 1) trtKap = p; } } catch(_) {}
 try { const c = localStorage.getItem('trtCache'); if (c) { const p = JSON.parse(c); if (p && p.v === 2) trtData = p; } } catch(_) {}
 try { const c = localStorage.getItem('trtArkiv'); if (c) { const p = JSON.parse(c); if (p && p.v === 1) trtArkiv = p; } } catch(_) {}
+try { const c = localStorage.getItem('trtStill'); if (c) { const p = JSON.parse(c); if (p && p.v === 1) trtStill = p; } } catch(_) {}
 // Arkivblokkene som egne perioder i tilpasningen
 // Siste pålitelige resultat, lagret i nettleseren (uten serien)
 function wellLagreSiste(fit){
@@ -4791,8 +4805,36 @@ function kapasitetSVG(a, kw){
 }
 
 function arkivSeg(){
-  return (trtArkiv && Array.isArray(trtArkiv.blokker) ? trtArkiv.blokker : [])
-    .map(b => trtToBins({ v: 2, ...b })).filter(Boolean);
+  return arkivBlokker().map(b => trtToBins({ v: 2, ...b })).filter(Boolean);
+}
+// v64: blokkene fra nibe_trt_arkiv, pluss blokkene fra nibe_trt_stillarkiv som ikke overlapper dem eller vinduet
+// (ellers ville de samme målingene telt to ganger). Nyeste WELL.maksSeg perioder.
+function arkivBlokker(){
+  const ok = b => b && Number.isFinite(b.base) && (b.binSec || 900) === 900 && Array.isArray(b.q) && b.q.length && Array.isArray(b.pts);
+  const spenn = b => [b.base, b.base + b.q.length * 900000];
+  const levende = (trtArkiv && Array.isArray(trtArkiv.blokker) ? trtArkiv.blokker : []).filter(ok);
+  const opptatt = levende.map(spenn);
+  if (trtData && Number.isFinite(trtData.base)) opptatt.push([trtData.base, Infinity]);
+  const lagret = (trtStill && Array.isArray(trtStill.blokker) ? trtStill.blokker : []).filter(ok)
+    .filter(b => { const [a, z] = spenn(b); return !opptatt.some(([x, y]) => a < y && x < z); });
+  return levende.concat(lagret).sort((a, b) => spenn(b)[1] - spenn(a)[1]).slice(0, WELL.maksSeg);
+}
+// v64: døgnhistorikken fra vinduet, utfylt med den varige kopien (vinduets verdier vinner). Lik når begge er like.
+function histFlett(h){
+  const s = trtStill && trtStill.hist, DAG = 86400000;
+  const gyld = x => x && Array.isArray(x.q) && Number.isFinite(x.base);
+  if (!gyld(s)) return h || null;
+  if (!gyld(h)) return s;
+  const r = ((h.base - s.base) % DAG + DAG) % DAG;
+  if (r > 60000 && r < DAG - 60000) return h;       // ulik døgninndeling: bruk vinduets
+  const kart = new Map();
+  const inn = (x, over) => x.q.forEach((v, k) => { const t = Math.round((x.base + k * DAG - h.base) / DAG);
+    if (v !== null && Number.isFinite(v) && (over || !kart.has(t))) kart.set(t, v); });
+  inn(s, false); inn(h, true);
+  if (!kart.size) return h;
+  const ks = [...kart.keys()].sort((a, b) => a - b), k0 = ks[0], q = new Array(ks[ks.length - 1] - k0 + 1).fill(null);
+  for (const k of ks) q[k - k0] = kart.get(k);
+  return { base: h.base + k0 * DAG, q };
 }
 
 async function fetchTrt(base, key){
@@ -4800,7 +4842,7 @@ async function fetchTrt(base, key){
   if (Date.now() - trtLast < wait) return;
   trtLast = Date.now();
   try {
-    const liste = await hentVarer(base, key, [TRT_VAR, ARKIV_VAR, KAP_VAR]);
+    const liste = await hentVarer(base, key, [TRT_VAR, ARKIV_VAR, KAP_VAR, STILL_VAR]);
     const v = liste.find(x => x && x.name === TRT_VAR);
     if (!v || !v.value) trtErr = 'Venter på første kjøring av «Brønnens egenskaper» i Homey';
     else {
@@ -4821,6 +4863,12 @@ async function fetchTrt(base, key){
     if (a && a.value) {
       try { const p = JSON.parse(a.value);
             if (p && p.v === 1 && Array.isArray(p.blokker)) { trtArkiv = p; localStorage.setItem('trtArkiv', a.value); } }
+      catch (_) {}
+    }
+    const sa = liste.find(x => x && x.name === STILL_VAR);
+    if (sa && sa.value) {
+      try { const p = JSON.parse(sa.value);
+            if (p && p.v === 1 && Array.isArray(p.blokker)) { trtStill = p; localStorage.setItem('trtStill', sa.value); } }
       catch (_) {}
     }
   } catch (e) {
@@ -5232,9 +5280,12 @@ function buildWellPanel(){
   if (varsel) status = varsel + ' · ' + status;
   if (fv && fv.nStill && !gammel) status += ` · ${fv.nStill} stillstandspunkt`;
   if (fv && fv.nSeg > 1) {
-    const ad = (trtArkiv.blokker || []).reduce((s, x) => s + x.q.length / 96, 0);
+    const ad = arkivBlokker().reduce((s, x) => s + x.q.length / 96, 0);
     status += ` · arkiv ${ad.toFixed(0)} døgn`;
   }
+  // v64: nibe_stillarkiv skal kjøre hver dag
+  if (trtStill && Number.isFinite(trtStill.t) && Date.now() - trtStill.t > 3 * 86400000)
+    status = `⚠️ Stillstandsarkivet (nibe_stillarkiv) er ikke oppdatert på ${Math.floor((Date.now() - trtStill.t) / 86400000)} døgn · ` + status;
   el.innerHTML = '<div style="margin:0 -.55rem">' + wellSVG(fv, live) + '</div>' +
     `<div class="wp-st">${status}</div>` +
     `<div id="wellUtv" style="margin:6px 0 4px"></div>` + wellScales(fv, live) + kapasitetSeksjon(fv) + (maalingPaagaar(trtData) ? maalekontrollSeksjon() : '');
@@ -5383,7 +5434,7 @@ async function exJSON(url, h){
 async function exVariabler(t){
   const vars = Object.values(await exJSON(t.base + '/api/manager/logic/variable', t.h));
   const ut = {};
-  for (const navn of ['nibe_trt_history', 'nibe_trt_arkiv', 'nibe_trt_minutt', 'nibe_trt_kapasitet', 'nibe_brine_history', 'nibe_cop_history', 'nibe_kjolekrets', 'nibe_kjolekrets_logg', 'nibe_sone', 'nibe_trend', 'nibe_trend_naa']) {
+  for (const navn of ['nibe_trt_history', 'nibe_trt_arkiv', 'nibe_trt_stillarkiv', 'nibe_trt_minutt', 'nibe_trt_kapasitet', 'nibe_brine_history', 'nibe_cop_history', 'nibe_kjolekrets', 'nibe_kjolekrets_logg', 'nibe_sone', 'nibe_trend', 'nibe_trend_naa']) {
     const v = vars.find(x => x.name === navn);
     if (!v) { ut[navn] = null; continue; }
     try { ut[navn] = JSON.parse(v.value); } catch (_) { ut[navn] = v.value; }
