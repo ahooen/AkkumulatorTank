@@ -13,19 +13,19 @@
 <meta name="format-detection" content="telephone=no"/>
 <title>Varmesystem</title>
 <meta name="referrer" content="no-referrer"/>
-<!-- Sikkerhet (v66): bare scriptet i denne fila får kjøre, og siden kan bare hente data fra Homey-skyen. sha256 er fingeravtrykket av
+<!-- Sikkerhet (v66): bare scriptet i denne fila får kjøre, og siden kan bare hente data fra Homey-skyen og sin egen adresse. sha256 er fingeravtrykket av
      scriptet. Endres én bokstav i det, må fingeravtrykket regnes ut på nytt med «node verktoy/csp.mjs», ellers stopper appen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+diNJi5F29BHFcL6nhqzytn+ajMNOyiEcmRTrmhDFSo='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l1iw5UhzUUBAqbFV7eI9hKrJbNlP+mgyQeKj2LIVDcI='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
 <style>
 @font-face{font-family:'DM Mono';font-weight:300;font-display:swap;src:url(fonts/dm-mono-300.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:400;font-display:swap;src:url(fonts/dm-mono-400.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:500;font-display:swap;src:url(fonts/dm-mono-500.woff2) format('woff2')}
 @font-face{font-family:'Syne';font-weight:400 800;font-display:swap;src:url(fonts/syne.woff2) format('woff2')}
 :root{
-  --bg:#07101e;--s1:#0b1828;--s2:#0f2035;--s3:#142840;
+  --bg:#07101e;--s1:#0b1828;--s2:#0f2035;
   --b1:rgba(255,255,255,.055);--b2:rgba(255,255,255,.10);
   --t1:#e2eef8;--t2:#6a8fb0;--t3:#6a849d;
-  --acc:#2d7cf6;--teal:#00c9a7;--warm:#f97316;--cold:#38bdf8;
+  --acc:#1f6fe6;--teal:#00c9a7;
   --geo:#10b981;--red:#ef4444;
   --f:'Syne',sans-serif;--m:'DM Mono',ui-monospace,monospace;
   --safe-top:env(safe-area-inset-top,0px);
@@ -131,6 +131,10 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
   animation-delay:var(--gdly,0s);transform-box:fill-box;will-change:opacity}
 .wave{animation:waveDrift 3.5s linear infinite;
   transform-box:fill-box;will-change:transform}
+/* Liggende telefon: figurene skal få plass på skjermen */
+@media (orientation:landscape) and (max-height:500px){
+  .scene,#svgDHW{width:min(100%,calc((100dvh - 60px)*1.5))!important;margin-left:auto;margin-right:auto}
+  #wellPanel svg,#scopChart svg,#brineChart svg{max-width:600px;margin-left:auto!important;margin-right:auto!important}}
 @media(prefers-reduced-motion:reduce){
   .bub,.heatp,.vp-pulse,.wave,.wave-rev,.glint,.pf-hot,.pf-cold,.pf-geoO,.pf-geoI{animation:none}
 }
@@ -709,7 +713,7 @@ label.ex-r>span{flex:1;min-width:0}
       <label class="ex-r"><input type="checkbox" id="exIns" checked>
         <span>Innsikt: kompressorfrekvens, GP2, effekt, BT10, BT11, innetemperatur, ute <span class="ex-n">krever «Vis logger» på API-nøkkelen</span></span></label>
       <div class="ex-r">Periode
-        <select id="exRes">
+        <select id="exRes" aria-label="Periode">
           <option value="last24Hours">siste døgn</option>
           <option value="last7Days|lastWeek" selected>siste 7 døgn</option>
           <option value="last31Days|lastMonth">siste 31 døgn</option>
@@ -753,7 +757,7 @@ label.ex-r>span{flex:1;min-width:0}
       </div>
       <button class="cfc" id="cfc" type="button">Koble til</button>
       <button class="cfc cfg0" id="cfg0" type="button">Glem nøkkelen på denne enheten</button>
-      <div class="cfh" id="cfver" style="text-align:center;margin-top:.6rem;opacity:.7">Versjon –</div>
+      <div class="cfh" id="cfver" style="text-align:center;margin-top:.6rem">Versjon –</div>
     </div>
     <div class="err" id="err"></div>
   </div>
@@ -769,7 +773,8 @@ if (window.top !== window.self) { document.documentElement.textContent = ''; thr
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 70;   // v70: rettelser etter gjennomgang 4.
+const APP_VERSION = 71;   // v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
+                          // v70: rettelser etter gjennomgang 4.
                           // v69 (22.12.2026): COP for tappevann og total SCOP mot forventet, tydelig prognose for brønnvæsken, statusteksten
                           // ved feil vises, og hentingen stopper ikke opp når Nibe Live har stått.
                           // v68 (22.12.2026): rettelser etter gjennomgangen med flere agenter. Raskere brønnberegning, tydelig beskjed når tall er
@@ -1215,9 +1220,9 @@ let _trTrykk = null, trSisteTouch = 0, trApen = null, trXNed = false, temps_last
 let wellVist = null;                           // tilpasningen brønnpanelet viser nå (buildWellPanel)
 function trAvbryt(){ if (_trTrykk) { clearTimeout(_trTrykk.tmr); _trTrykk = null; } }
 function trHaptic(){ try { navigator.vibrate && navigator.vibrate(8); } catch (_) {} }
-function btt(el, label, hk, unit) {
+function btt(el, label, hk) {
   if (!el) return;
-  el._ttLabel = label; el._ttHk = hk; el._ttUnit = unit;
+  el._ttLabel = label; el._ttHk = hk;          // 4. argument i kallene brukes ikke – enheten står i TRS (enh)
   if (_ttBound.has(el)) return;
   _ttBound.add(el);
   const start = (x, y) => {
@@ -1323,7 +1328,7 @@ function trFeilTekst(e){
 
 // ── Tall og tid ─────────────────────────────────────────────
 // Tall i teksten har desimalkomma. Koordinater i SVG skal ha punktum og bruker toFixed direkte
-const kom = (v, d) => v == null ? undefined : Number(v).toFixed(d).replace('.', ',');
+const kom = (v, d) => v == null ? undefined : Number(v).toFixed(d).replace(/^-(0(\.0+)?)$/, '$1').replace('.', ',');       // aldri «-0,0»
 function trFmt(v, d){ const s = kom(v, d); return /^-0(,0*)?$/.test(s) ? s.slice(1) : s; }
 const trTo = x => String(x).padStart(2, '0');
 function trTid(t, oppl){
@@ -1393,7 +1398,7 @@ function trNaaTekst(a){
 }
 
 // ── Data ────────────────────────────────────────────────────
-let trEnheter = null, trRom = null;            // fra doFetch: enhetsliste og romgiverens kilde
+let trEnheter = null;                          // fra doFetch: enhetslista
 function trTilk(){
   const { hid, key } = tilkNaa();
   if (!hid || !key) { const e = new Error('ikke tilkoblet'); e.tilk = true; throw e; }
@@ -1406,11 +1411,12 @@ async function trHentLogg(t){
   const vs = await hentVarer(t.base, t.key, [TR_VAR, TR_NAA], true);
   const hv = vs.find(v => v && v.name === TR_VAR), nv = vs.find(v => v && v.name === TR_NAA);
   const les = (v, ok) => { try { const p = JSON.parse((v && v.value) || 'null'); return p && ok(p) ? p : null; } catch (_) { return null; } };
+  if (!hv && !nv && trLogg && trLoggN === nk) return trLogg;                 // tomt svar fra Homey: behold det vi har, og spør igjen neste gang
   trLogg = {
     hist: les(hv, p => p.v === 1 && Array.isArray(p.keys) && Array.isArray(p.rader)),
     naa:  les(nv, p => p.v === 1 && Array.isArray(p.keys) && Array.isArray(p.s) && Array.isArray(p.n) && Number.isFinite(p.hs)),
     funnet: !!(hv || nv) };
-  trLoggT = Date.now(); trLoggN = nk;
+  trLoggT = trLogg.funnet ? Date.now() : 0; trLoggN = nk;
   return trLogg;
 }
 // Timesposter fra nibe_trend: Map(timeindeks → { kilde, t, tc, verdi… })
@@ -1457,7 +1463,6 @@ const TR_INSK = {
   copHw: [COPW_DEV, DC_NUM], copHeatT: [COPHT_DEV, DC_NUM], copHwT: [COPWT_DEV, DC_NUM],
 };
 function trKilde(k){
-  if (k === 'trom') return trRom;
   const s = TR_INSK[k];
   if (!s || !trEnheter) return null;
   if (NIBE_ID[s[0]]) {
@@ -1719,18 +1724,13 @@ function trSVG(D, W, H, def){
   }
   s += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${PT + pH}" stroke="rgba(255,255,255,.14)"/>`;
   s += `<line x1="${PL}" y1="${PT + pH}" x2="${W - PR}" y2="${PT + pH}" stroke="rgba(255,255,255,.14)"/>`;
-  // Linjene – brudd der det mangler timer
-  const hull = D.oppl === 'd' ? 1.6 * 86400000 : 1.6 * 3600000;
+  // Linjene. Mangler det timer, går linja rett mellom nabopunktene (ingen hull i grafene). Markøren viser bare målte timer
   linjer.forEach(l => {
-    const segs = [];
-    let cur = [];
-    l.pts.forEach((p, j) => { if (j && p.t - l.pts[j - 1].t > hull) { segs.push(cur); cur = []; } cur.push(p); });
-    if (cur.length) segs.push(cur);
-    for (const sg of segs) {
-      if (sg.length === 1) { s += `<circle cx="${f1(px(sg[0].t))}" cy="${f1(py(sg[0].v))}" r="2.2" fill="${l.farge}"/>`; continue; }
-      const pts = sg.map(p => `${f1(px(p.t))},${f1(py(p.v))}`).join(' ');
+    if (l.pts.length === 1) s += `<circle cx="${f1(px(l.pts[0].t))}" cy="${f1(py(l.pts[0].v))}" r="2.2" fill="${l.farge}"/>`;
+    else if (l.pts.length) {
+      const pts = l.pts.map(p => `${f1(px(p.t))},${f1(py(p.v))}`).join(' ');
       if (linjer.length === 1)
-        s += `<polygon points="${f1(px(sg[0].t))},${PT + pH} ${pts} ${f1(px(sg[sg.length - 1].t))},${PT + pH}" fill="url(#tmGr)"/>`;
+        s += `<polygon points="${f1(px(l.pts[0].t))},${PT + pH} ${pts} ${f1(px(l.pts[l.pts.length - 1].t))},${PT + pH}" fill="url(#tmGr)"/>`;
       s += `<polyline points="${pts}" fill="none" stroke="${l.farge}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"${l.stiplet ? ' stroke-dasharray="5,4"' : ''}/>`;
     }
     if (D.oppl === 'd') l.pts.forEach(p => { s += `<circle cx="${f1(px(p.t))}" cy="${f1(py(p.v))}" r="2.6" fill="${l.farge}"/>`; });
@@ -1818,8 +1818,8 @@ function animFortsett(id){
   for (const a of document.getElementById(id).getAnimations({ subtree: true })) a.currentTime = t;
 }
 function buildSvg(temps, nibe) {
-  // Tegningen er 566 enheter bred. På iPhone 17 er en enhet ca. 0,65 punkt, så verdier (V) er 17 og navn (NV) 12 for å kunne leses
-  const V=17, NV=12;
+  // Tegningen er 566 enheter bred. På iPhone 17 er en enhet ca. 0,65 punkt, så verdier (V) er 17 og navn (NV) 13 for å kunne leses
+  const V=17, NV=13;
   const tCX=100, tW=60, tTop=36, tBot=346, tH=tBot-tTop, tRx=12, eRy=10;
   const lblX=30, dotX=tCX-tW/2-3;
   const vpX=236, vpY=56, vpW=122, vpH=277;
@@ -2040,7 +2040,7 @@ function buildSvg(temps, nibe) {
   s+=`<rect x="${vpX}" y="${vpY}" width="${vpW}" height="34" rx="14" fill="rgba(0,0,0,.2)"/>`;
   s+=`<rect x="${vpX}" y="${vpY+20}" width="${vpW}" height="14" fill="rgba(0,0,0,.2)"/>`;
   s+=`<text x="${vpX+vpW/2}" y="${vpY+18}" text-anchor="middle" font-size="14" font-family="Syne,sans-serif" fill="#bcd4ee" font-weight="700" letter-spacing="2.5">NIBE</text>`;
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+32}" text-anchor="middle" font-size="11" font-family="Syne,sans-serif" fill="#7fa3c4" letter-spacing=".5">S1256 · 8 kW</text>`;
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+32}" text-anchor="middle" font-size="13" font-family="Syne,sans-serif" fill="#7fa3c4" letter-spacing=".2">S1256 · 8 kW</text>`;
   // SCOP screen
   s+=`<rect x="${vpX+10}" y="${vpY+42}" width="${vpW-20}" height="76" rx="6" fill="#040c18" stroke="rgba(45,124,246,.16)" stroke-width="1"/>`;
   s+=`<rect x="${vpX+12}" y="${vpY+44}" width="${vpW-24}" height="72" rx="5" fill="#050e1c"/>`;
@@ -2553,14 +2553,13 @@ function buildDHW(nibe) {
   el('vDhwDT').innerHTML    = dt != null ? `${kom(dt, 1)}<span class="mu"> K</span>` : '–';
 
   // ── SVG ──
-  const W = 380, H = 220;
   const tX = 100, tY = 18, tW = 60, tH = 178, tRx = 11, eRy = 9;
   const tBot = tY + tH;
 
   // Fill level based on snitt
   const fillF = snitt != null ? Math.min(.96, Math.max(.06, (snitt - 10) / 55)) : 0.5;
   const fillY = tBot - tH * fillF;
-  const wB = tCol(snitt ?? 30), wL = lc(wB, 55), wD = dc(wB, 35), wS = lc(wB, 75);
+  const wB = tCol(snitt ?? 30);
 
   let s = `<defs>
     <clipPath id="dhwC"><rect x="${tX-tW/2}" y="${tY}" width="${tW}" height="${tH}" rx="${tRx}"/></clipPath>
@@ -2685,13 +2684,13 @@ function buildDHW(nibe) {
     s+=`<circle cx="${dotX}" cy="${sen.y}" r="3.5" fill="${dotCol}" stroke="#07101e" stroke-width="1"/>`;
     s+=`<circle cx="${dotX}" cy="${sen.y}" r="1.5" fill="#fff" fill-opacity=".3"/>`;
     s+=`<text x="${lblX+24}" y="${sen.y+3.5}" text-anchor="end"
-         font-size="10" font-family="DM Mono,monospace" fill="${col}">${valTxt}</text>`;
+         font-size="11" font-family="DM Mono,monospace" fill="${col}">${valTxt}</text>`;
     s+=`</g>`;
   });
 
   // ── Label above tank ──
   s+=`<text x="${tX}" y="${tY-7}" text-anchor="middle"
-       font-size="8" font-family="Syne,sans-serif" fill="#2a6a8a" letter-spacing="1.5" opacity=".9">TAPPEVANN</text>`;
+       font-size="10" font-family="Syne,sans-serif" fill="#7fb0cc" letter-spacing=".8">TAPPEVANN</text>`;
 
   // ── Right side: info cards ──
   const rX = 175, rW = 190, cardH = 38, gap = 6;
@@ -2699,38 +2698,38 @@ function buildDHW(nibe) {
   // Snitt temp - big
   s+=`<rect x="${rX}" y="${tY}" width="${rW}" height="${cardH}" rx="8"
        fill="rgba(0,180,200,.06)" stroke="rgba(0,180,200,.18)" stroke-width="1"/>`;
-  s+=`<text x="${rX+10}" y="${tY+14}" font-size="7" font-family="Syne,sans-serif"
-       fill="#6493b8" letter-spacing="1.2" font-weight="700">SNITT TEMPERATUR</text>`;
+  s+=`<text x="${rX+10}" y="${tY+14}" font-size="10" font-family="Syne,sans-serif"
+       fill="#8fb6d4" letter-spacing=".5" font-weight="700">SNITT TEMPERATUR</text>`;
   s+=`<text x="${rX+10}" y="${tY+31}" font-size="18" font-family="DM Mono,monospace"
-       fill="#6493b8" font-weight="500">${snitt != null ? kom(snitt, 1) : '–'}<tspan font-size="10" fill="#2a6a8a"> °C</tspan></text>`;
+       fill="#8fb6d4" font-weight="500">${snitt != null ? kom(snitt, 1) : '–'}<tspan font-size="11" fill="#6f9fbc"> °C</tspan></text>`;
 
   // Energi
   const y2 = tY + cardH + gap;
   s+=`<rect x="${rX}" y="${y2}" width="${rW}" height="${cardH}" rx="8"
        fill="rgba(0,180,200,.06)" stroke="rgba(0,180,200,.18)" stroke-width="1"/>`;
-  s+=`<text x="${rX+10}" y="${y2+14}" font-size="7" font-family="Syne,sans-serif"
-       fill="#6493b8" letter-spacing="1.2" font-weight="700">ENERGI OVER 35°C</text>`;
+  s+=`<text x="${rX+10}" y="${y2+14}" font-size="10" font-family="Syne,sans-serif"
+       fill="#8fb6d4" letter-spacing=".5" font-weight="700">ENERGI OVER 35 °C</text>`;
   s+=`<text x="${rX+10}" y="${y2+31}" font-size="18" font-family="DM Mono,monospace"
-       fill="#6493b8" font-weight="500">${kwh != null ? kom(kwh, 1) : '–'}<tspan font-size="10" fill="#2a6a8a"> kWh</tspan></text>`;
+       fill="#8fb6d4" font-weight="500">${kwh != null ? kom(kwh, 1) : '–'}<tspan font-size="11" fill="#6f9fbc"> kWh</tspan></text>`;
 
   // Dusjtid - med ikon
   const y3 = y2 + cardH + gap;
-  const dusjCol = '#6493b8';
+  const dusjCol = '#8fb6d4';
   s+=`<rect x="${rX}" y="${y3}" width="${rW}" height="${cardH}" rx="8"
        fill="rgba(0,180,200,.06)" stroke="rgba(0,180,200,.18)" stroke-width="1"/>`;
-  s+=`<text x="${rX+10}" y="${y3+14}" font-size="7" font-family="Syne,sans-serif"
-       fill="#6493b8" letter-spacing="1.2" font-weight="700">FORVENTET DUSJTID</text>`;
+  s+=`<text x="${rX+10}" y="${y3+14}" font-size="10" font-family="Syne,sans-serif"
+       fill="#8fb6d4" letter-spacing=".5" font-weight="700">FORVENTET DUSJTID</text>`;
   s+=`<text x="${rX+10}" y="${y3+31}" font-size="18" font-family="DM Mono,monospace"
-       fill="${dusjCol}" font-weight="500">${dusjMin ?? '–'}<tspan font-size="10" fill="#2a6a8a"> min</tspan></text>`;
+       fill="${dusjCol}" font-weight="500">${dusjMin ?? '–'}<tspan font-size="11" fill="#6f9fbc"> min</tspan></text>`;
 
   // ΔT
   const y4 = y3 + cardH + gap;
   s+=`<rect x="${rX}" y="${y4}" width="${rW}" height="${cardH}" rx="8"
        fill="rgba(0,180,200,.06)" stroke="rgba(0,180,200,.18)" stroke-width="1"/>`;
-  s+=`<text x="${rX+10}" y="${y4+14}" font-size="7" font-family="Syne,sans-serif"
-       fill="#6493b8" letter-spacing="1.2" font-weight="700">ΔT TOPP – BUNN</text>`;
+  s+=`<text x="${rX+10}" y="${y4+14}" font-size="10" font-family="Syne,sans-serif"
+       fill="#8fb6d4" letter-spacing=".5" font-weight="700">ΔT TOPP – BUNN</text>`;
   s+=`<text x="${rX+10}" y="${y4+31}" font-size="18" font-family="DM Mono,monospace"
-       fill="#6493b8" font-weight="500">${dt != null ? kom(dt, 1) : '–'}<tspan font-size="10" fill="#2a6a8a"> K</tspan></text>`;
+       fill="#8fb6d4" font-weight="500">${dt != null ? kom(dt, 1) : '–'}<tspan font-size="11" fill="#6f9fbc"> K</tspan></text>`;
 
   // Trefffelt for trend på de fire info-kortene
   s+=`<rect id="dhwCardSnitt" x="${rX}" y="${tY}" width="${rW}" height="${cardH}" rx="8" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
@@ -2760,7 +2759,6 @@ function buildVPInternal(nibe) {
   const fmt = v => v != null ? kom(v, 1) : '–';
   const el = id => document.getElementById(id);
   const hz = nibe.hz ?? 0;
-  const pwr = nibe.pwr ?? 0;
   const running = hz >= 1;
 
   // Top badges: BT2, BT3, BT7, BT11, BT10
@@ -2804,7 +2802,7 @@ function buildVPInternal(nibe) {
   el('vpiBrineDT').textContent = nibe.brineIn != null && nibe.brineOt != null ? 'ΔT ' + fmt(nibe.brineIn - nibe.brineOt) + ' K' : 'ΔT –';
 
   // Compressor
-  el('vpiComp').textContent = nibe.hz == null ? '–' : running ? 'On' : 'Off';
+  el('vpiComp').textContent = nibe.hz == null ? '–' : running ? 'På' : 'Av';
   el('vpiHz').textContent   = running ? hz.toFixed(0) + ' Hz' : '';
 
   // Elpatron (internt eltilskudd, register 1027) – viste fast «0,00 kW» før v44
@@ -2828,7 +2826,7 @@ function buildVPInternal(nibe) {
   btt(el('vpiGP1'),   'Varmebærerpumpe GP1',       'hpPct',  '%');
   btt(el('vpiGP2'),   'Brinepumpe GP2',            'srcPct', '%');
   btt(el('vpiFlow'),  'Gjennomstrømning',          'flow',   'l/m');
-  btt(el('vpiBT6'),   'Varmtvann BT6',             'bt6',    '°C');
+  btt(el('vpiBT6'),   'Tappevann BT6',             'bt6',    '°C');
   btt(el('vpiBT12'),  'Turtemp. kondensator BT12', 'bt12',   '°C');
   btt(el('vpiBT15'),  'Væskeledning BT15',         'bt15',   '°C');
   btt(el('vpiBT14'),  'Varmgass BT14',             'disch',  '°C');
@@ -2847,7 +2845,6 @@ function buildVPInternal(nibe) {
 // HENTING – doFetch()
 // Homey Cloud API, Fibaro + NIBE Modbus-kapabiliteter, demo-data
 // ═══════════════════════════════════════════
-const sv  = (k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
 // v66: nøkkelen sendes bare til Homey-skyen. Godtar ren ID eller <id>.connect.athom.com, med eller uten https:// foran.
 function homeyBase(hid){
   const m=/^(?:https:\/\/)?([a-z0-9]{8,64})(?:\.connect\.athom\.com)?\/?$/i.exec(String(hid).trim());
@@ -2859,7 +2856,7 @@ const lv  = k=>{try{return localStorage.getItem(k)}catch(_){return null}};
 // v62: lagres bare når begge feltene er fylt ut, og bare etter en vellykket henting (doFetch). Før ble feltene lagret
 // ved hver henting, også tomme, så et tomt felt kunne overskrive den lagrede nøkkelen.
 // v63: feltene lagres også i IndexedDB. Var localStorage full (alle sider på samme github.io-adresse deler lageret)
-// eller tømt da appen startet på nytt etter eksporten, ble nøkkelen borte. sv() gir nå beskjed om skrivingen feilet;
+// eller tømt da appen startet på nytt etter eksporten, ble nøkkelen borte. svOk() gir beskjed om skrivingen feilet;
 // da ryddes de største hurtiglagrene (de hentes på nytt fra Homey) og det prøves én gang til.
 const svOk=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(_){return false}};
 const CFG_DB='varmesystem-cfg';
@@ -3050,7 +3047,7 @@ function buildSCOPChart(maalt){
       if(xLbls[i].x-xLbls[i-1].x < MIN_GAP) xLbls.splice(i-1,1);
   }
   // Build SVG
-  let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">`;
+  let s=`<svg role="img" aria-label="SCOP siden oppstart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">`;
   s+=`<defs><linearGradient id="scg" x1="0" y1="0" x2="0" y2="1">`;
   s+=`<stop offset="0%" stop-color="#a855f7" stop-opacity=".32"/><stop offset="100%" stop-color="#a855f7" stop-opacity="0"/></linearGradient></defs>`;
   // Title
@@ -3060,7 +3057,7 @@ function buildSCOPChart(maalt){
   const rangeStr = rangeMs>=86400000*2
     ? Math.round(rangeMs/86400000)+' DAGER'
     : Math.max(1,Math.round(rangeMs/3600000))+' TIMER';
-  s+=`<text x="${PL}" y="11" font-size="8.5" fill="rgba(255,255,255,.35)" font-family="DM Mono,monospace" letter-spacing=".06em">SCOP SIDEN OPPSTART · ${rangeStr}</text>`;
+  s+=`<text x="${PL}" y="11" font-size="9.5" fill="rgba(255,255,255,.6)" font-family="DM Mono,monospace" letter-spacing=".06em">SCOP SIDEN OPPSTART · ${rangeStr}</text>`;
   // Axis borders
   s+=`<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${PT+pH}" stroke="rgba(255,255,255,.12)" stroke-width=".5"/>`;
   s+=`<line x1="${PL}" y1="${PT+pH}" x2="${W-PR}" y2="${PT+pH}" stroke="rgba(255,255,255,.12)" stroke-width=".5"/>`;
@@ -3068,10 +3065,10 @@ function buildSCOPChart(maalt){
   tks.forEach(v=>{
     const y=py(v).toFixed(1);
     s+=`<line x1="${PL}" y1="${y}" x2="${W-PR}" y2="${y}" stroke="rgba(255,255,255,.07)" stroke-width="1" stroke-dasharray="3,3"/>`;
-    s+=`<text x="${PL-4}" y="${(parseFloat(y)+3.5).toFixed(1)}" text-anchor="end" font-size="8.5" fill="rgba(255,255,255,.42)" font-family="DM Mono,monospace">${kom(v, 2)}</text>`;
+    s+=`<text x="${PL-4}" y="${(parseFloat(y)+3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="rgba(255,255,255,.6)" font-family="DM Mono,monospace">${kom(v, 2)}</text>`;
   });
   // X labels
-  xLbls.forEach(({x,d})=>s+=`<text x="${x.toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="8.5" fill="rgba(255,255,255,.42)" font-family="DM Mono,monospace">${d}</text>`);
+  xLbls.forEach(({x,d})=>s+=`<text x="${x.toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="9.5" fill="rgba(255,255,255,.6)" font-family="DM Mono,monospace">${d}</text>`);
   // Area + line
   s+=`<polygon points="${areaPts}" fill="url(#scg)"/>`;
   s+=`<polyline points="${linePts}" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -3079,7 +3076,7 @@ function buildSCOPChart(maalt){
   const lp=cp[cp.length-1];
   const lx=px(lp.t).toFixed(1),ly=py(lp.v).toFixed(1);
   s+=`<circle cx="${lx}" cy="${ly}" r="2.5" fill="#a855f7" stroke="#07101e" stroke-width="1.5"/>`;
-  s+=`<text x="${parseFloat(lx)-4}" y="${parseFloat(ly)-5}" text-anchor="end" font-size="8.5" fill="#c084fc" font-family="DM Mono,monospace">${kom(lp.v, 2)}</text>`;
+  s+=`<text x="${parseFloat(lx)-4}" y="${parseFloat(ly)-5}" text-anchor="end" font-size="9.5" fill="#c084fc" font-family="DM Mono,monospace">${kom(lp.v, 2)}</text>`;
   s+='</svg>';
   el.innerHTML=s;
 }
@@ -3244,22 +3241,22 @@ function buildDt(){
     for (const x of tk.t) {
       const y = f1(py(x));
       g += `<line x1="${PL}" y1="${y}" x2="${W - PR}" y2="${y}" stroke="rgba(255,255,255,.06)"/>`;
-      g += `<text x="${PL - 5}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="8.5" fill="rgba(255,255,255,.42)" ${mono}>${trFmt(x, dec)}</text>`;
+      g += `<text x="${PL - 5}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="rgba(255,255,255,.6)" ${mono}>${trFmt(x, dec)}</text>`;
     }
     g += `<line x1="${PL}" y1="${y0}" x2="${PL}" y2="${y1}" stroke="rgba(255,255,255,.14)"/>`;
   };
   akse(tkT, pyT, T1, T1 + TH, tkT.dec);
   akse(tkD, pyD, D1, D1 + DH, tkD.dec);
   g += `<line x1="${PL}" y1="${D1 + DH}" x2="${W - PR}" y2="${D1 + DH}" stroke="rgba(255,255,255,.14)"/>`;
-  g += `<text x="${PL + 4}" y="${T1 + 8}" font-size="8" fill="rgba(255,255,255,.4)" ${mono}>°C</text>`;
-  g += `<text x="${PL + 4}" y="${D1 + 8}" font-size="8" fill="rgba(255,255,255,.4)" ${mono}>ΔT, K</text>`;
+  g += `<text x="${PL + 4}" y="${T1 + 8}" font-size="9" fill="rgba(255,255,255,.6)" ${mono}>°C</text>`;
+  g += `<text x="${PL + 4}" y="${D1 + 8}" font-size="9" fill="rgba(255,255,255,.6)" ${mono}>ΔT, K</text>`;
 
   // Tidsakse: midnatt som hårstrek; 1 døgn: hver 6. time, ellers ukedag og dato midt i døgnet
   const mid = [];
   { const m = new Date(t0); m.setHours(24, 0, 0, 0); while (m.getTime() < t1) { mid.push(m.getTime()); m.setDate(m.getDate() + 1); } }
   for (const t of mid) for (const [y0, y1] of [[T1, T1 + TH], [D1, D1 + DH + 3]])
     g += `<line x1="${f1(px(t))}" y1="${y0}" x2="${f1(px(t))}" y2="${y1}" stroke="rgba(255,255,255,.12)"/>`;
-  const etikett = (x, tekst) => { g += `<text x="${f1(x)}" y="${H - 5}" text-anchor="middle" font-size="8.5" fill="rgba(255,255,255,.45)" ${mono}>${tekst}</text>`; };
+  const etikett = (x, tekst) => { g += `<text x="${f1(x)}" y="${H - 5}" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)" ${mono}>${tekst}</text>`; };
   if (v.dager === 1) {
     const m = new Date(t0); m.setMinutes(0, 0, 0);
     while (m.getHours() % 6) m.setHours(m.getHours() + 1);
@@ -3625,7 +3622,6 @@ function nyeNL(){
 function tregIder(){
   const alle = [...devCache.values()], ider = [];
   for (const n of TREG_NAVN) { const d = alle.find(x => x.name === n); if (d && !ider.includes(d.id)) ider.push(d.id); }
-  if (trRom && trRom.id && !Object.values(NIBE_ID).includes(trRom.id) && !ider.includes(trRom.id)) ider.push(trRom.id);
   return ider;
 }
 // Feil i klartekst. Nettleserens egne tekster er på engelsk
@@ -3818,17 +3814,16 @@ async function doFetch(ny) {                         // ny: «Koble til» eller 
     // «Innetemperatur» – register 116, snittet for hele klimasystemet (stue, kjøkken og
     // BT50) – og ikke rommet. Feilen var liten (4 m rør inne), men tallet viste feil rom.
     const tr50=tromNaa();
-    const rom=tr50!=null?{t:tr50, src:'BT50'}:null;
+    const rom=tr50!=null?{t:tr50}:null;          // BT50 har ingen Innsikt-logg i Homey – trenden kommer bare fra nibe_trend
     // Til trendvinduet: hvilke enheter og capabilityer som finnes (for Innsikt)
     trEnheter=devs.map(d=>({id:d.id, name:d.name, caps:Object.keys(d.capabilitiesObj||{})}));
-    trRom=null;                                      // v57: BT50 har ingen Innsikt-logg i Homey – bare nibe_trend
 
     // Tank sensors (via Device Capabilities)
     const temps=TANK_SENSORS.map(s=>gvN(s.dev,s.cap));
 
     // NIBE-data: Nibe Live (se NL) og DC-enhetene
     const nibe={
-      trom   : rom ? rom.t : null, tromSrc: rom ? rom.src : null,
+      trom   : rom ? rom.t : null,
       scopDC : gvN(SCOP_DEV,   N.scop),      // cumulative SCOP since startup
       scop24 : gvN(SCOP24_DEV, N.scop24Cap), // rolling 24h SCOP
       copHeat: gvN(COPH_DEV,   N.scop24Cap), // COP husvarme 24t
@@ -3935,8 +3930,21 @@ for (const [id, f] of [['vht', () => tVh()], ['ext', tEx], ['cft', tCfg], ['cfc'
 // Synlig igjen: henter med en gang, og takten fortsetter derfra.
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){clearTimeout(_neste);_neste=null;_nesteSjekk=false;}
-  else { _failCount=0; visFersk(); doFetch(); }
+  else { _failCount=0; visFersk(); doFetch(); nyVersjon(); }
 },{passive:true});
+// Ny versjon: appen på hjemskjermen kan ligge i dvale i dagevis og fortsette med den gamle fila. Når den vekkes, spørres det høyst
+// én gang i timen når fila sist ble endret. Er den nyere enn den som kjører, lastes siden på nytt. Uten nett skjer ingenting.
+let verT=Date.now();
+async function nyVersjon(){
+  if(Date.now()-verT<3600000) return;
+  verT=Date.now();
+  try{
+    const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});
+    const ny=Date.parse(r.headers.get('last-modified')), her=Date.parse(document.lastModified);
+    const opptatt=document.hidden||trApen||/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName);
+    if(r.ok&&ny>her+60000&&!opptatt) location.reload(); else if(opptatt) verT=0;         // opptatt: prøves neste gang appen vekkes
+  }catch(_){}
+}
 window.addEventListener('online',()=>{_failCount=0;if(!document.hidden)doFetch();},{passive:true});
 window.addEventListener('pagehide',()=>savH(),{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)savH();},{passive:true});
@@ -4323,7 +4331,7 @@ async function fetchSone(base, key){
   // v57: teknisk rom (BT50) kommer herfra – brønndelen oppdateres med en gang
   const tr50 = tromNaa();
   if (nibe_last && tr50 !== nibe_last.trom) {
-    nibe_last.trom = tr50; nibe_last.tromSrc = tr50 != null ? 'BT50' : null;
+    nibe_last.trom = tr50;
     try { buildWellPanel(); } catch (_) {}
   }
 }
@@ -4404,62 +4412,48 @@ function brineSVG(d, err){
   const py = v => PT + (1 - (v - v0) / (v1 - v0)) * pH;
   const f1 = n => n.toFixed(1);
 
-  // Del opp i segmenter der uker mangler – hull, ikke interpolasjon
-  const segs = [];
-  wk.forEach((p, i) => {
-    if (i === 0 || p.ws - wk[i - 1].ws > 7.5 * DAY) segs.push([]);
-    segs[segs.length - 1].push(p);
-  });
+  // Mangler en uke (ingen rene løp), går linja rett mellom naboukene: grafene skal ikke ha hull (Kristian 22.12.2026)
+  const linje = f => wk.map(p => `${f1(px(p.t))},${f1(py(f(p)))}`);
 
   const mono = 'font-family="DM Mono,monospace"';
-  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">`;
+  let s = `<svg role="img" aria-label="Temperatur i borehullsveggen per uke" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">`;
 
   // Tittel + siste verdi
   const last = wk[wk.length - 1];
-  s += `<text x="${PL}" y="12" font-size="8.5" fill="rgba(255,255,255,.35)" ${mono} letter-spacing=".06em">T_VEGG · ${BRINE_REF} MIN · R ${kom(RB.rb, 3)} + FLOW ${RB.malt ? 'MÅLT' : 'STANDARD'}</text>`;
+  s += `<text x="${PL}" y="12" font-size="9.5" fill="rgba(255,255,255,.6)" ${mono} letter-spacing=".06em">T_VEGG · R ${kom(RB.rb, 3)} + FLOW ${RB.malt ? 'MÅLT' : 'STANDARD'}</text>`;
   if (last) s += `<text x="${W - PR}" y="12" text-anchor="end" font-size="10" fill="#7dd3fc" ${mono}>${kom(last.med, 2)} °C · uke ${isoWeek(last.ws)}</text>`;
 
   // Rutenett + y-etiketter
   ticks.forEach(v => {
     const y = f1(py(v));
     s += `<line x1="${PL}" y1="${y}" x2="${W - PR}" y2="${y}" stroke="rgba(255,255,255,.07)" stroke-dasharray="3,3"/>`;
-    s += `<text x="${PL - 4}" y="${(parseFloat(y) + 3).toFixed(1)}" text-anchor="end" font-size="8.5" fill="rgba(255,255,255,.42)" ${mono}>${kom(v, dec)}</text>`;
+    s += `<text x="${PL - 4}" y="${(parseFloat(y) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="rgba(255,255,255,.6)" ${mono}>${kom(v, dec)}</text>`;
   });
   s += `<line x1="${PL}" y1="${PT + pH}" x2="${W - PR}" y2="${PT + pH}" stroke="rgba(255,255,255,.12)" stroke-width=".5"/>`;
 
-  // 25–75 %-bånd
-  segs.forEach(g => {
-    if (g.length === 1) {
-      const p = g[0], x = f1(px(p.t));
-      s += `<line x1="${x}" y1="${f1(py(p.p75))}" x2="${x}" y2="${f1(py(p.p25))}" stroke="rgba(56,189,248,.28)" stroke-width="6" stroke-linecap="round"/>`;
-    } else {
-      const up = g.map(p => `${f1(px(p.t))},${f1(py(p.p75))}`);
-      const dn = g.slice().reverse().map(p => `${f1(px(p.t))},${f1(py(p.p25))}`);
-      s += `<polygon points="${up.concat(dn).join(' ')}" fill="rgba(56,189,248,.13)"/>`;
-    }
-  });
-  // Rå BT10, nedtonet
-  segs.forEach(g => {
-    if (g.length > 1)
-      s += `<polyline points="${g.map(p => `${f1(px(p.t))},${f1(py(p.raw))}`).join(' ')}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1" stroke-dasharray="3,3"/>`;
-  });
+  // 25–75 %-bånd, og rå BT10 nedtonet
+  if (wk.length === 1) {
+    const x = f1(px(wk[0].t));
+    s += `<line x1="${x}" y1="${f1(py(wk[0].p75))}" x2="${x}" y2="${f1(py(wk[0].p25))}" stroke="rgba(56,189,248,.28)" stroke-width="6" stroke-linecap="round"/>`;
+  } else if (wk.length) {
+    s += `<polygon points="${linje(p => p.p75).concat(linje(p => p.p25).reverse()).join(' ')}" fill="rgba(56,189,248,.13)"/>`;
+    s += `<polyline points="${linje(p => p.raw).join(' ')}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1" stroke-dasharray="3,3"/>`;
+  }
   // Enkeltmålinger
   dots.forEach(p => {
     if (p.t >= tMin && p.t <= tMax)
       s += `<circle cx="${f1(px(p.t))}" cy="${f1(py(p.v))}" r="1.4" fill="rgba(125,211,252,.4)"/>`;
   });
   // Ukesmedian
-  segs.forEach(g => {
-    if (g.length > 1)
-      s += `<polyline points="${g.map(p => `${f1(px(p.t))},${f1(py(p.med))}`).join(' ')}" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
-  });
+  if (wk.length > 1)
+    s += `<polyline points="${linje(p => p.med).join(' ')}" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
   // Ukepunkter – radius etter antall målinger
   let lastNx = -1e9;
   wk.forEach(p => {
     const x = px(p.t), r = 1.8 + Math.min(p.n, 14) / 14 * 2.2;
     s += `<circle cx="${f1(x)}" cy="${f1(py(p.med))}" r="${r.toFixed(1)}" fill="#0b1a30" stroke="#38bdf8" stroke-width="1.4"${p.n < 4 ? ' stroke-opacity=".4"' : ''}/>`;   // under fire målinger: usikker
     if (x - lastNx >= 18) {
-      s += `<text x="${f1(x)}" y="${PT + pH + 11}" text-anchor="middle" font-size="7.5" fill="rgba(125,211,252,.55)" ${mono}>${p.n}</text>`;
+      s += `<text x="${f1(x)}" y="${PT + pH + 11}" text-anchor="middle" font-size="9.5" fill="rgba(125,211,252,.8)" ${mono}>${p.n}</text>`;
       lastNx = x;
     }
   });
@@ -4472,7 +4466,7 @@ function brineSVG(d, err){
     const d0 = new Date(wk[i].ws);
     lbl.unshift({ x, t: d0.getUTCDate() + '.' + (d0.getUTCMonth() + 1) });
   }
-  lbl.forEach(l => s += `<text x="${f1(l.x)}" y="${H - 5}" text-anchor="middle" font-size="8.5" fill="rgba(255,255,255,.42)" ${mono}>${l.t}</text>`);
+  lbl.forEach(l => s += `<text x="${f1(l.x)}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="rgba(255,255,255,.6)" ${mono}>${l.t}</text>`);
 
   s += '</svg>';
   if (err) s += note('⚠️ ' + err + ' — viser sist lagrede data');
@@ -4765,7 +4759,7 @@ function* wellFitSteg(d, forrige, valg){
   }
   const K = segs.length, kK = 4 + 2 * (K - 1), P = kK + 1;     // v62: siste kolonne er leddet for kald brønn
   const kQ = s => s === 0 ? 1 : 4 + 2 * (s - 1), kR = s => s === 0 ? 2 : 5 + 2 * (s - 1);
-  const { N, qA, row, start, prior, days, q } = hoved, vi = hoved.vi;
+  const { N, qA, row, start, days, q } = hoved;
 
   // 2) Koblet modell med borehullskapasitet. Vannet i hullet er et
   //    varmelager mellom fjellveggen og væsken:
@@ -5176,7 +5170,7 @@ let selvtestFeil = null;
 // avhenger direkte av motstanden som trekkes fra, og lastnivåene er ulike
 // kjøringer med ulik forhistorie (start etter lang stillstand gir varmere vegg).
 // v53: uten målbart fall tegnes kurven med R_ut = 0.
-const KAP = { Lf: 180, minTimer: 4, maksFall: 80, nivaa: 2, minNivaa: 3, minSpenn: 3, rhoC: 4186,
+const KAP = { minTimer: 4, maksFall: 80, nivaa: 2, minNivaa: 3, minSpenn: 3,
               mcpMin: 400 };          // W/K – GP2 går aldri under ≈ 20 % (0,0051 l/s per % · 4061)
 function kapasitetAnalyse(poster, fit){
   const W = WELL;
@@ -5247,7 +5241,7 @@ function kapasitetSeksjon(fit){
 // Forventet BT11−BT10: BT10 sitter ETTER GP2 (kjølemodulen, installasjonsmanualen
 // s. 12), så pumpevarmen er med i begge givarne. Mellom dem ligger bare fordamperen:
 // friksjon ≈ 6 W ved 100 % → 6 W / 1 790 W/K ≈ +0,005 K.
-const MK = { P_GP2: 75, venta: 0.005, minKvarter: 8, minMin: 30 };
+const MK = { venta: 0.005, minKvarter: 8, minMin: 30 };
 // v58 (som brønn-v49): seksjonen vises bare mens en måling pågår (GP2 kontinuerlig): givaravviket
 // summeres ennå, eller det finnes stillstandspunkt med GP2 ≥ 95 % de siste 48 timene.
 function maalingPaagaar(d){
@@ -5305,30 +5299,51 @@ function maalekontrollSeksjon(){
   return hode + `<div class="ws-n">${t}</div></div>`;
 }
 
+// Målingene samles per halve kW, så grafen er like ryddig etter flere år: punktet er medianen, søylen spennet fra 25 til 75 %.
+// Bare stabile perioder er med. De fra siste KAP_NYE døgn vises i tillegg som små prikker, og kurven tegnes over dem.
+const KAP_NYE = 14;
+function kapasitetGrupper(stabil, kw){
+  const g = new Map();
+  for (const r of stabil) { const k = Math.floor(kw(r.q) / 0.5 + 1e-9); if (!g.has(k)) g.set(k, []); g.get(k).push(r); }
+  const kv = (v, p) => { const i = (v.length - 1) * p, l = Math.floor(i); return v[l] + ((v[l + 1] ?? v[l]) - v[l]) * (i - l); };
+  return [...g].sort((x, y) => x[0] - y[0]).map(([, rs]) => {
+    const x = rs.map(r => kw(r.q)).sort((p, q) => p - q), y = rs.map(r => r.tf).sort((p, q) => p - q);
+    return { n: rs.length, x: kv(x, .5), y: kv(y, .5), lo: kv(y, .25), hi: kv(y, .75) };
+  });
+}
 function kapasitetSVG(a, kw){
-  const Wd = 380, Hd = 160, PL = 34, PR = 8, PT = 8, PB = 24, mono = 'font-family="DM Mono,monospace"';
-  if (!a.alle.length) return '';
-  const xs = a.alle.map(r => kw(r.q)), ys = a.alle.map(r => r.tf);
-  const xmax = Math.max(4, Math.ceil(Math.max(...xs) + 0.5));
+  const Wd = 380, Hd = 184, PL = 24, PR = 8, PT = 20, PB = 36, mono = 'font-family="DM Mono,monospace"';
+  if (!a.stabil.length) return '';
+  const grupper = kapasitetGrupper(a.stabil, kw), nyest = Math.max(...a.stabil.map(r => r.t));
+  const nye = a.stabil.filter(r => nyest - r.t <= KAP_NYE * 86400000);
+  const xmax = Math.max(4, Math.ceil(Math.max(...a.stabil.map(r => kw(r.q))) + 0.5));
+  const ys = grupper.flatMap(g => [g.lo, g.hi]).concat(nye.map(r => r.tf));
   const ybot = Math.min(...ys, a.kurve ? kapasitetNivaa(a, xmax * 1000 / WELL.L) : 99) - 0.3;
   const ytop = Math.max(...ys, a.kurve ? a.Tw0 : -99) + 0.3;
-  const X = v => PL + v / xmax * (Wd - PL - PR), Y = v => PT + (ytop - v) / (ytop - ybot) * (Hd - PT - PB);
-  let s = `<svg viewBox="0 0 ${Wd} ${Hd}" style="width:100%;height:auto;display:block;margin:4px 0">`;
-  for (let k = 0; k <= xmax; k++) s += `<line x1="${X(k)}" y1="${PT}" x2="${X(k)}" y2="${Hd - PB}" stroke="rgba(255,255,255,.06)"/>` +
-    `<text x="${X(k)}" y="${Hd - PB + 12}" text-anchor="middle" font-size="8" fill="rgba(255,255,255,.4)" ${mono}>${k}</text>`;
-  s += `<text x="${Wd - PR}" y="${Hd - 2}" text-anchor="end" font-size="8" fill="rgba(255,255,255,.4)" ${mono}>uttak fra brønnen, kW</text>`;
-  for (let v = Math.ceil(ybot * 2) / 2; v <= ytop; v += 0.5) s += `<line x1="${PL}" y1="${Y(v)}" x2="${Wd - PR}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/>` +
-    `<text x="${PL - 4}" y="${Y(v) + 3}" text-anchor="end" font-size="8" fill="rgba(255,255,255,.4)" ${mono}>${kom(v, 1)}</text>`;
+  const f1 = v => v.toFixed(1);
+  const X = v => f1(PL + v / xmax * (Wd - PL - PR)), Y = v => f1(PT + (ytop - v) / (ytop - ybot) * (Hd - PT - PB));
+  const tekst = (x, y, t, anker, farge) => `<text x="${x}" y="${y}" text-anchor="${anker}" font-size="9.5" fill="${farge || 'rgba(255,255,255,.6)'}" ${mono}>${t}</text>`;
+  let s = `<svg role="img" aria-label="Væsketemperatur mot uttak fra brønnen" viewBox="0 0 ${Wd} ${Hd}" style="width:100%;height:auto;display:block;margin:4px 0">`;
+  for (let k = 0; k <= xmax; k++) s += `<line x1="${X(k)}" y1="${PT}" x2="${X(k)}" y2="${Hd - PB}" stroke="rgba(255,255,255,.06)"/>` + tekst(X(k), Hd - PB + 12, k, 'middle');
+  s += tekst(Wd - PR, Hd - 9, 'uttak fra brønnen, kW', 'end');
+  const steg = ytop - ybot > 12 ? 2 : 1;
+  for (let v = Math.ceil(ybot / steg) * steg; v <= ytop; v += steg) s += `<line x1="${PL}" y1="${Y(v)}" x2="${Wd - PR}" y2="${Y(v)}" stroke="rgba(255,255,255,.06)"/>` + tekst(PL - 4, +Y(v) + 3, v, 'end');
+  for (const g of grupper) if (g.n > 1) s += `<line x1="${X(g.x)}" y1="${Y(g.hi)}" x2="${X(g.x)}" y2="${Y(g.lo)}" stroke="#7dd3fc" stroke-opacity=".28" stroke-width="9" stroke-linecap="round"/>`;
+  for (const r of nye) s += `<circle cx="${X(kw(r.q))}" cy="${Y(r.tf)}" r="1.5" fill="#7dd3fc" fill-opacity=".55"/>`;
   if (a.kurve) {
     s += `<line x1="${PL}" y1="${Y(a.Tw0)}" x2="${Wd - PR}" y2="${Y(a.Tw0)}" stroke="#7dd3fc" stroke-dasharray="3,3" stroke-opacity=".5"/>` +
-         `<text x="${Wd - PR}" y="${Y(a.Tw0) - 3}" text-anchor="end" font-size="8" fill="#7dd3fc" ${mono}>brønnvann uten uttak</text>`;
-    const kurve = R => { let d = ''; for (let k = 0; k <= 40; k++) { const p = 1 + k / 40 * (xmax - 1), q = p * 1000 / WELL.L;
-                           d += (k ? 'L' : 'M') + X(p).toFixed(1) + ' ' + Y(kapasitetNivaa(a, q, R)).toFixed(1); } return d; };
-    s += `<path d="${kurve(a.Rkurve)}" fill="none" stroke="#fdba74" stroke-width="1.5" stroke-opacity=".8"/>`;
+         tekst(Wd - PR, +Y(a.Tw0) - 3, 'brønnvann uten uttak', 'end', '#7dd3fc');
+    let d = '';
+    for (let k = 0; k <= 40; k++) { const p = 1 + k / 40 * (xmax - 1); d += (k ? 'L' : 'M') + X(p) + ' ' + Y(kapasitetNivaa(a, p * 1000 / WELL.L)); }
+    s += `<path d="${d}" fill="none" stroke="#fdba74" stroke-width="2"/>`;
   }
-  for (const r of a.alle) { const st = a.stabil.includes(r);
-    s += `<circle cx="${X(kw(r.q))}" cy="${Y(r.tf)}" r="3.2" fill="${st ? '#7dd3fc' : 'none'}" stroke="#7dd3fc" stroke-opacity="${st ? 1 : .45}"/>`; }
-  return s + `<text x="${PL}" y="${PT + 8}" font-size="8" fill="rgba(255,255,255,.4)" ${mono}>væske, °C</text></svg>`;
+  // Medianene ligger øverst. Hul ring: under tre målinger, altså usikker
+  for (const g of grupper) s += `<circle cx="${X(g.x)}" cy="${Y(g.y)}" r="3.4" fill="${g.n < 3 ? '#0b1a30' : '#7dd3fc'}" stroke="${g.n < 3 ? '#7dd3fc' : '#0b1a30'}" stroke-width="1.2"/>`;
+  s += tekst(0, 11, 'væske, °C', 'start') + '</svg>';
+  const fk = (farge, tegn, t) => `<span><span style="color:${farge}">${tegn}</span> ${t}</span>`;
+  return s + `<div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:2px;font:400 8.5px/1.4 var(--m);color:var(--t3)">` +
+    fk('#7dd3fc', '●', 'median per 0,5 kW') + fk('#7dd3fc', '○', 'under 3 målinger') + fk('rgba(125,211,252,.45)', '▮', '25–75 %') +
+    fk('rgba(125,211,252,.7)', '•', 'siste ' + KAP_NYE + ' døgn') + fk('#fdba74', '━', 'beregnet nivå') + `<span>${a.stabil.length} målinger</span></div>`;
 }
 
 function arkivSeg(){
@@ -5371,7 +5386,7 @@ async function fetchTrt(base, key){
   try {
     const liste = await hentVarer(base, key, [TRT_VAR, ARKIV_VAR, KAP_VAR, STILL_VAR]);
     const v = liste.find(x => x && x.name === TRT_VAR);
-    if (!v || !v.value) trtErr = 'Venter på første kjøring av «Brønnens egenskaper» i Homey';
+    if (!v || !v.value) trtErr = 'Venter på første kjøring av nibe_bronn i Homey';
     else {
       const p = JSON.parse(v.value);
       if (p && p.v === 2 && Array.isArray(p.q)) {
@@ -5531,10 +5546,10 @@ function wellSVG(fit, live){
   const W = 380, H = 594, X = 300, top = 92, k = 1.8;         // x for hullet, 1,8 px/m
   const y = d => top + d * k;
   const pr = wellProfile(fit);
-  const f1 = v => v.toFixed(1), mono = 'font-family="DM Mono,monospace"', syne = 'font-family="Syne,sans-serif"';
+  const mono = 'font-family="DM Mono,monospace"', syne = 'font-family="Syne,sans-serif"';
   const col = T => { const t = Math.max(0, Math.min(1, (T - 6) / 7));   // 6 °C blå → 13 °C rav
     return `rgb(${Math.round(56 + t * 195)},${Math.round(130 + t * 30)},${Math.round(220 - t * 150)})`; };
-  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">`;
+  let s = `<svg role="img" aria-label="Energibrønnen: temperaturer i fjellet ved topp, midt og bunn" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">`;
   s += `<defs>
     <linearGradient id="wRock" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${col(pr.pts[0].ug)}" stop-opacity=".16"/>
@@ -5548,20 +5563,20 @@ function wellSVG(fit, live){
   s += `<rect x="0" y="${top}" width="${W}" height="${H - top}" fill="url(#wRock)"/>`;
   s += `<rect x="0" y="${top}" width="${W}" height="${H - top}" fill="url(#wHatch)"/>`;
   s += `<line x1="0" y1="${top}" x2="${W}" y2="${top}" stroke="rgba(160,200,140,.55)" stroke-width="1.5"/>`;
-  s += `<text x="6" y="${top + 11}" font-size="7.5" fill="rgba(160,200,140,.75)" ${mono}>terreng · rett på fjell</text>`;
+  s += `<text x="6" y="${top + 11}" font-size="9.5" fill="rgba(160,200,140,.75)" ${mono}>terreng · fjell</text>`;
 
   // Teknisk rom og rørføring
   s += `<rect x="6" y="14" width="104" height="${top - 24}" rx="6" fill="rgba(251,146,60,.08)" stroke="rgba(251,146,60,.4)"/>`;
-  s += `<text x="58" y="30" text-anchor="middle" font-size="8.5" fill="#fdba74" ${syne} font-weight="700" letter-spacing=".08em">TEKNISK ROM</text>`;
+  s += `<text x="58" y="30" text-anchor="middle" font-size="9.5" fill="#fdba74" ${syne} font-weight="700" letter-spacing=".08em">TEKNISK ROM</text>`;
   const romM = live && live.trom != null;
-  s += `<text x="58" y="44" text-anchor="middle" font-size="11" fill="#fed7aa" ${mono}>${romM ? kom(live.trom, 1) : WELLX.pipe.Trom} °C</text>`;
-  s += `<text x="58" y="55" text-anchor="middle" font-size="6.5" fill="rgba(253,186,116,.6)" ${mono}>${romM ? 'målt' : 'antatt – ingen romgiver'}</text>`;
-  s += `<text x="58" y="${top - 16}" text-anchor="middle" font-size="7" fill="rgba(253,186,116,.7)" ${mono}>NIBE S1256 · 4 m rør</text>`;
+  s += `<text x="58" y="44" text-anchor="middle" font-size="12" fill="#fed7aa" ${mono}>${romM ? kom(live.trom, 1) : WELLX.pipe.Trom} °C</text>`;
+  s += `<text x="58" y="55" text-anchor="middle" font-size="9.5" fill="rgba(253,186,116,.85)" ${mono}>${romM ? 'målt' : 'antatt'}</text>`;
+  s += `<text x="58" y="${top - 16}" text-anchor="middle" font-size="9.5" fill="rgba(253,186,116,.85)" ${mono}>S1256 · 4 m rør</text>`;
   const pY = top + 7;
   s += `<path d="M110 ${top - 22} H126 V${pY} H${X - 6}" fill="none" stroke="#fb923c" stroke-width="3" stroke-opacity=".55"/>`;
   s += `<path d="M110 ${top - 17} H121 V${pY + 5} H${X + 6}" fill="none" stroke="#60a5fa" stroke-width="3" stroke-opacity=".55"/>`;
-  s += `<text x="129" y="${top - 12}" font-size="7" fill="rgba(255,255,255,.45)" ${mono}>1 m luft</text>`;
-  s += `<text x="${(126 + X - 14) / 2}" y="${pY + 16}" text-anchor="middle" font-size="7" fill="rgba(255,255,255,.45)" ${mono}>10 m i grunnen · 0,5 m overdekke</text>`;
+  s += `<text x="129" y="${top - 12}" font-size="9.5" fill="rgba(255,255,255,.65)" ${mono}>1 m luft</text>`;
+  s += `<text x="${(126 + X - 14) / 2}" y="${pY + 16}" text-anchor="middle" font-size="9.5" fill="rgba(255,255,255,.65)" ${mono}>10 m grøft · ca. 0,2 m dyp</text>`;
 
   // Kuldebærer ved brønnhodet. Med kjent flow (målt fra energibalansen, eller
   // anslått fra GP2 når kompressoren står) korrigeres for rørenes
@@ -5574,13 +5589,13 @@ function wellSVG(fit, live){
       const inn = live.bt11 + wellLegGain(live.bt11, live.out, live.trom) / WK;
       const anslag = live.flowKilde === 'anslag';
       const dash = anslag ? ' stroke-dasharray="1.5,1.5"' : '';
-      s += `<text x="${X - 10}" y="${top - 24}" text-anchor="end" font-size="8.5" fill="#fdba74" ${mono}${dash}>↑ ut ${anslag ? '≈ ' : ''}${kom(ut, 1)} °C</text>`;
-      s += `<text x="${X - 10}" y="${top - 13}" text-anchor="end" font-size="8.5" fill="#93c5fd" ${mono}${dash}>↓ inn ${anslag ? '≈ ' : ''}${kom(inn, 1)} °C</text>`;
-      if (anslag) s += `<text x="${X - 10}" y="${top - 2}" text-anchor="end" font-size="6.5" fill="rgba(253,186,116,.55)" ${mono}>flow anslått fra GP2 ${live.gp2} %</text>`;
+      s += `<text x="${X - 10}" y="${top - 27}" text-anchor="end" font-size="10.5" fill="#fdba74" ${mono}${dash}>↑ ut ${anslag ? '≈ ' : ''}${kom(ut, 1)} °C</text>`;
+      s += `<text x="${X - 10}" y="${top - 15}" text-anchor="end" font-size="10.5" fill="#93c5fd" ${mono}${dash}>↓ inn ${anslag ? '≈ ' : ''}${kom(inn, 1)} °C</text>`;
+      if (anslag) s += `<text x="${X - 10}" y="${top - 2}" text-anchor="end" font-size="9.5" fill="rgba(253,186,116,.85)" ${mono}>flow anslått fra GP2 ${live.gp2} %</text>`;
     } else {
-      s += `<text x="${X - 10}" y="${top - 24}" text-anchor="end" font-size="8.5" fill="#fdba74" ${mono}>BT10 ${kom(live.bt10, 1)} °C</text>`;
-      s += `<text x="${X - 10}" y="${top - 13}" text-anchor="end" font-size="8.5" fill="#93c5fd" ${mono}>BT11 ${kom(live.bt11, 1)} °C</text>`;
-      s += `<text x="${X - 10}" y="${top - 2}" text-anchor="end" font-size="6.5" fill="rgba(255,255,255,.4)" ${mono}>stillstand · ingen korreksjon</text>`;
+      s += `<text x="${X - 10}" y="${top - 27}" text-anchor="end" font-size="10.5" fill="#fdba74" ${mono}>BT10 ${kom(live.bt10, 1)} °C</text>`;
+      s += `<text x="${X - 10}" y="${top - 15}" text-anchor="end" font-size="10.5" fill="#93c5fd" ${mono}>BT11 ${kom(live.bt11, 1)} °C</text>`;
+      s += `<text x="${X - 10}" y="${top - 2}" text-anchor="end" font-size="9.5" fill="rgba(255,255,255,.65)" ${mono}>stillstand · ukorrigert</text>`;
     }
   }
 
@@ -5599,17 +5614,17 @@ function wellSVG(fit, live){
   // Vannførende sprekk på 70 m og trykkhøyden
   const yf = y(WELLX.zFrac);
   s += `<path d="M${X + 9} ${yf} l12 -3 l10 5 l12 -4 l14 3 l12 -2" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-opacity=".8"/>`;
-  s += `<text x="${X + 12}" y="${yf + 14}" font-size="7" fill="#7dd3fc" ${mono}>sprekk 70 m</text>`;
+  s += `<text x="${X + 12}" y="${yf + 14}" font-size="9.5" fill="#7dd3fc" ${mono}>sprekk 70 m</text>`;
   s += `<path d="M${W - 8} ${yf} V${y(WELLX.zTop)}" stroke="#7dd3fc" stroke-width="1" stroke-dasharray="2,2"/>`;
   s += `<path d="M${W - 11} ${y(WELLX.zTop) + 5} l3 -5 l3 5" fill="none" stroke="#7dd3fc" stroke-width="1"/>`;
-  s += `<text x="${W - 12}" y="${(yf + y(WELLX.zTop)) / 2 + 2}" text-anchor="end" font-size="7" fill="#7dd3fc" ${mono}>+53 m</text>`;
+  s += `<text x="${W - 12}" y="${(yf + y(WELLX.zTop)) / 2 + 2}" text-anchor="end" font-size="9.5" fill="#7dd3fc" ${mono}>+53 m</text>`;
 
   // Dybdelinjal
   for (const d of [0, 50, 100, 150, 200, 250]) {
     s += `<line x1="${X + 13}" y1="${y(d)}" x2="${X + 18}" y2="${y(d)}" stroke="rgba(255,255,255,.3)"/>`;
-    s += `<text x="${X + 21}" y="${y(d) + 3}" font-size="7.5" fill="rgba(255,255,255,.4)" ${mono}>${d} m</text>`;
+    s += `<text x="${X + 21}" y="${y(d) + 3}" font-size="9.5" fill="rgba(255,255,255,.65)" ${mono}>${d} m</text>`;
   }
-  s += `<text x="${X + 12}" y="${y(WELLX.zTop) - 3}" font-size="7" fill="rgba(125,211,252,.85)" ${mono}>vannspeil 17 m</text>`;
+  s += `<text x="${X + 12}" y="${y(WELLX.zTop) - 3}" font-size="9.5" fill="rgba(125,211,252,.85)" ${mono}>vann 17 m</text>`;
 
   // Temperaturkort på tre dyp
   pr.pts.forEach(p => {
@@ -5617,15 +5632,15 @@ function wellSVG(fit, live){
     s += `<line x1="182" y1="${yy}" x2="${X - 11}" y2="${yy}" stroke="rgba(255,255,255,.28)" stroke-dasharray="3,3"/>`;
     s += `<circle cx="${X}" cy="${yy}" r="3" fill="${col(p.ug)}" stroke="#0b1a30"/>`;
     s += `<rect x="6" y="${cy}" width="176" height="${p.now == null ? 40 : 52}" rx="7" fill="rgba(11,26,48,.88)" stroke="${col(p.ug)}" stroke-opacity=".55"/>`;
-    s += `<text x="14" y="${cy + 14}" font-size="8" fill="rgba(255,255,255,.55)" ${syne} font-weight="700" letter-spacing=".08em">${p.n.toUpperCase()} · ${Math.round(p.z)} m</text>`;
-    s += `<text x="14" y="${cy + 31}" font-size="8" fill="rgba(255,255,255,.5)" ${mono}>upåvirket</text>`;
-    s += `<text x="174" y="${cy + 31}" text-anchor="end" font-size="12" fill="${col(p.ug)}" ${mono}>${kom(p.ug, 1)} °C</text>`;
+    s += `<text x="14" y="${cy + 14}" font-size="9.5" fill="rgba(255,255,255,.7)" ${syne} font-weight="700" letter-spacing=".08em">${p.n.toUpperCase()} · ${Math.round(p.z)} m</text>`;
+    s += `<text x="14" y="${cy + 31}" font-size="9.5" fill="rgba(255,255,255,.65)" ${mono}>upåvirket</text>`;
+    s += `<text x="174" y="${cy + 31}" text-anchor="end" font-size="13" fill="${col(p.ug)}" ${mono}>${kom(p.ug, 1)} °C</text>`;
     if (p.now != null) {
-      s += `<text x="14" y="${cy + 45}" font-size="8" fill="rgba(255,255,255,.5)" ${mono}>ved hullet nå</text>`;
-      s += `<text x="174" y="${cy + 45}" text-anchor="end" font-size="12" fill="#e2e8f0" ${mono}>${kom(p.now, 1)} °C</text>`;
+      s += `<text x="14" y="${cy + 45}" font-size="9.5" fill="rgba(255,255,255,.65)" ${mono}>ved hullet nå</text>`;
+      s += `<text x="174" y="${cy + 45}" text-anchor="end" font-size="13" fill="#e2e8f0" ${mono}>${kom(p.now, 1)} °C</text>`;
     }
   });
-  s += `<text x="6" y="${H - 7}" font-size="7.5" fill="rgba(255,255,255,.4)" ${mono}>gradient ${kom(pr.G * 100, 1)} K/100 m · målt i hullet 28.09 (grov)</text>`;
+  s += `<text x="6" y="${H - 7}" font-size="9.5" fill="rgba(255,255,255,.65)" ${mono}>gradient ${kom(pr.G * 100, 1)} K/100 m · målt i hullet 28.09 (grov)</text>`;
   // Trefffelt for trendvinduet (v44) – øverst, så de får det lange trykket
   const hit = (x, y, w, h, tr, trt) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" pointer-events="all" style="cursor:pointer" data-tr="${tr}" data-trt="${trt}"/>`;
   s += hit(6, 14, 104, top - 24, 'trom', 'Teknisk rom');
@@ -5778,7 +5793,7 @@ function buildWellPanel(){
   const flowMalt = wellFlowLps(n), flowEst = flowMalt == null ? wellFlowEst(n) : null;
   const live = { bt10: n.brineIn, bt11: n.brineOt, gp2: n.srcPct, out: n.outAvg,
                  flow: flowMalt ?? flowEst, flowKilde: flowMalt != null ? 'malt' : (flowEst != null ? 'anslag' : null),
-                 trom: n.trom, tromSrc: n.tromSrc };
+                 trom: n.trom };
   const f = trtFit || trtFitPrev;
   const kv = wellKvalitet(f);
   let fv = kv.ok ? f : null;                          // bare pålitelige resultater vises
@@ -5794,7 +5809,7 @@ function buildWellPanel(){
     gammel = wellSiste(); if (gammel) { fv = gammel; utenStill = true; }
   }
   let status;
-  if (!trtData) status = trtErr ? '⚠️ ' + trtErr : 'Venter på data fra «Brønnens egenskaper» i Homey';
+  if (!trtData) status = trtErr ? '⚠️ ' + trtErr : 'Venter på data fra nibe_bronn i Homey';
   else if (gammel) status = (utenStill ? '⚠️ Ingen stillstandsmålinger i vindu eller arkiv' : 'For få målepunkt i vinduet') +
                             ` — viser siste pålitelige resultat fra ${new Date(gammel.dato).toLocaleDateString('nb-NO')}`;
   else if (f && f.ok && !kv.ok) status = `⚠️ Tilpasningen er ikke pålitelig (${kv.grunner.join(', ')}) — verdiene vises ikke · ${kom(f.days, 1)} døgn · R² ${kom(f.r2, 2)}`;
@@ -5913,11 +5928,11 @@ function wellUtvSVG(){
   const yBunn = top + rader.length * (rh + gap) - gap, H = yBunn + 14;
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
   const upal = f && !wellKvalitet(f).ok;
-  s += `<text x="0" y="9" font-size="8" fill="${upal ? '#fca5a5' : 'rgba(255,255,255,.35)'}" ${mono} letter-spacing=".06em">${upal ? 'UTVIKLING · IKKE PÅLITELIG – SE STATUS' : 'UTVIKLING · PER DØGN MED DATA · BÅND ±1σ'}</text>`;
+  s += `<text x="0" y="9" font-size="8.8" fill="${upal ? '#fca5a5' : 'rgba(255,255,255,.6)'}" ${mono} letter-spacing=".06em">${upal ? 'UTVIKLING · IKKE PÅLITELIG – SE STATUS' : 'UTVIKLING · PER DØGN MED DATA · BÅND ±1σ'}</text>`;
   if (d0 < WELL.fullDays) {
     const xe = xs(Math.min(WELL.fullDays, d1));
     s += `<rect x="${L}" y="${top}" width="${Math.max(0, xe - L).toFixed(1)}" height="${yBunn - top}" fill="rgba(255,255,255,.04)"/>`;
-    if (xe - L > 40) s += `<text x="${(xe - 3).toFixed(1)}" y="${top + 8}" text-anchor="end" font-size="7" fill="rgba(255,255,255,.3)" ${mono}>foreløpig</text>`;
+    if (xe - L > 40) s += `<text x="${(xe - 3).toFixed(1)}" y="${top + 8}" text-anchor="end" font-size="8.8" fill="rgba(255,255,255,.6)" ${mono}>foreløpig</text>`;
   }
   rader.forEach((r, k) => {
     const y0 = top + k * (rh + gap), v = pts.map(p => p.v[r.i]);
@@ -5933,11 +5948,11 @@ function wellUtvSVG(){
     const n = pts.length - 1;
     s += `<circle cx="${xs(pts[n].d).toFixed(1)}" cy="${ys(v[n]).toFixed(1)}" r="2.4" fill="${r.col}"/>`;
     s += `<text x="0" y="${y0 + 14}" font-size="10" fill="${r.col}" ${mono}>${r.navn} ${kom(v[n], r.dec)}</text>`;
-    s += `<text x="0" y="${y0 + 26}" font-size="7.5" fill="rgba(255,255,255,.4)" ${mono}>±${kom(sg[n], r.dec)} ${r.enh}</text>`;
+    s += `<text x="0" y="${y0 + 26}" font-size="8.8" fill="rgba(255,255,255,.6)" ${mono}>±${kom(sg[n], r.dec)} ${r.enh}</text>`;
   });
   const steg = d1 - d0 > 14 ? 7 : d1 - d0 > 6 ? 2 : 1;
   for (let d = Math.ceil(d0); d <= d1 + 1e-9; d += steg)
-    s += `<text x="${xs(d).toFixed(1)}" y="${H - 2}" text-anchor="middle" font-size="7.5" fill="rgba(255,255,255,.35)" ${mono}>${d} d</text>`;
+    s += `<text x="${xs(d).toFixed(1)}" y="${H - 2}" text-anchor="middle" font-size="8.8" fill="rgba(255,255,255,.6)" ${mono}>${d} d</text>`;
   return s + '</svg>';
 }
 
@@ -6308,13 +6323,12 @@ function eaCop(b){
   const midt = timer ? 0 : 0.5;                          // døgnpunktene står midt på døgnet
   for (let n = Math.ceil(lo - midt); n + midt <= hi; n += steg) xt.push([n + midt, eaDato(n)]);
   const o = eaRamme(g, 170, { lo: Math.min(...alle) * .95, hi: Math.max(...alle) * 1.05 }, { lo, hi }, xt, K.navn, `Målt og forventet ${K.navn}`);
-  // Forventet: en ny bit når verdien mangler eller hullet er for langt
-  const maksHull = timer ? 0.35 : 4, biter = []; let forrige = null;
-  for (const x of kurve) { if (!(x.f > 0)) { forrige = null; continue; } if (!forrige || x.x - forrige.x > maksHull) biter.push([]); biter[biter.length - 1].push(x); forrige = x; }
-  for (const s of biter) {
-    if (s.length < 2) { o.g += `<circle cx="${o.f1(o.px(s[0].x))}" cy="${o.f1(o.py(s[0].f))}" r="1.5" fill="#e2eef8"/>`; continue; }
-    const kant = u => s.map(x => o.f1(o.px(x.x)) + ',' + o.f1(o.py(x.f * (1 + u * band / 100))));
-    o.g += `<polygon points="${kant(1).concat(kant(-1).reverse()).join(' ')}" fill="rgba(226,238,248,.15)"/>` + o.kurve(s.map(x => [x.x, x.f]), '#e2eef8', 'stroke-opacity=".8"');
+  // Forventet, med bånd. Mangler verdien en tid, går linja rett til neste punkt
+  const vent = kurve.filter(x => x.f > 0);
+  if (vent.length === 1) o.g += `<circle cx="${o.f1(o.px(vent[0].x))}" cy="${o.f1(o.py(vent[0].f))}" r="1.5" fill="#e2eef8"/>`;
+  else if (vent.length) {
+    const kant = u => vent.map(x => o.f1(o.px(x.x)) + ',' + o.f1(o.py(x.f * (1 + u * band / 100))));
+    o.g += `<polygon points="${kant(1).concat(kant(-1).reverse()).join(' ')}" fill="rgba(226,238,248,.15)"/>` + o.kurve(vent.map(x => [x.x, x.f]), '#e2eef8', 'stroke-opacity=".8"');
   }
   for (const x of vis) o.g += `<circle cx="${o.f1(o.px(x.x))}" cy="${o.f1(o.py(x.c))}" r="${lang ? 1.8 : 2.6}" fill="${K.farge}"${lang ? ' fill-opacity=".5"' : ''}/>`;
   if (lang) o.g += o.kurve(vis.map(x => [x.x, cop(siste7(p, x))]), K.farge);
@@ -6483,7 +6497,7 @@ async function fetchEa(base, key){
     if (!fersk) { const p = les(EA_DOGN), r = eaRens(p); if (r) { eaDogn = r; try { localStorage.setItem('eaCache', JSON.stringify(p)); } catch (_) {} buildSCOPChart(scopH7); } }
     eaHend = eaRensHend(les(EA_HEND)) || eaHend;
     eaFeil = eaDogn ? null : 'Venter på døgnverdier fra nibe_dogn';
-    if (aapne.includes('cop')) eaTrend = await trHentLogg({ base, key });
+    if (aapne.includes('cop')) { eaTrend = await trHentLogg({ base, key }); if (!eaTrend.funnet) eaLast -= EA_EVERY - 60000; }     // spør igjen om ett minutt
   } catch (e) { eaFeil = e.status === 401 || e.status === 403 ? 'API-nøkkelen mangler tilgangen «Vis variabler»' : 'Fikk ikke hentet døgnverdiene'; }
   eaSpurt = Date.now(); visHelse();
   buildEa();
