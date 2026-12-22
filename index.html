@@ -15,7 +15,7 @@
 <meta name="referrer" content="no-referrer"/>
 <!-- Sikkerhet (v66): bare scriptet i denne fila får kjøre, og siden kan bare hente data fra Homey-skyen. sha256 er fingeravtrykket av
      scriptet. Endres én bokstav i det, må fingeravtrykket regnes ut på nytt med «node verktoy/csp.mjs», ellers stopper appen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QXJJsou2HfTrFp804hlW3tqqTmpys2LU/EvE7ce2mGg='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0sLUf8fHX5DNvUbDx1R97EYGDlVgS+bpUvD1Tkq/pRg='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
 <style>
 @font-face{font-family:'DM Mono';font-weight:300;font-display:swap;src:url(fonts/dm-mono-300.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:400;font-display:swap;src:url(fonts/dm-mono-400.woff2) format('woff2')}
@@ -369,7 +369,7 @@ label.ex-r>span{flex:1;min-width:0}
 .hl-r{font:400 10.5px/1.55 var(--m);color:#fca5a5;padding:.4rem 0;border-top:1px solid var(--b1)}
 .hl-r:first-child{border-top:0;padding-top:0}
 .hl-a{color:#fecaca;font-weight:500}
-.err{font:400 11px/1.6 var(--m);color:#f87171;
+#err{font:400 11px/1.6 var(--m);color:#f87171;
   padding:.6rem .95rem;display:none;
   background:rgba(248,113,113,.05);
   border-top:1px solid rgba(248,113,113,.12)}
@@ -667,7 +667,7 @@ label.ex-r>span{flex:1;min-width:0}
       <div class="cfb" id="ea-sig" data-eab="sig"><div></div></div>
     </div>
     <div class="cfg">
-      <button class="cft" type="button" data-fane="cop" aria-expanded="false" aria-controls="ea-cop"><span>🎯 Varmepumpe · COP mot forventet</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="cft" type="button" data-fane="cop" aria-expanded="false" aria-controls="ea-cop"><span>🎯 Varmepumpe · COP og SCOP mot forventet</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="cfb" id="ea-cop" data-eab="cop"><div></div></div>
     </div>
     <div class="cfg">
@@ -765,7 +765,9 @@ if (window.top !== window.self) { document.documentElement.textContent = ''; thr
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 68;   // v68 (22.12.2026): rettelser etter gjennomgangen med flere agenter. Raskere brønnberegning, tydelig beskjed når tall er
+const APP_VERSION = 69;   // v69 (22.12.2026): COP for tappevann og total SCOP mot forventet, tydelig prognose for brønnvæsken, statusteksten
+                          // ved feil vises, og hentingen stopper ikke opp når Nibe Live har stått.
+                          // v68 (22.12.2026): rettelser etter gjennomgangen med flere agenter. Raskere brønnberegning, tydelig beskjed når tall er
                           // gamle, en avvist nøkkel stopper ikke hentingen, «Glem nøkkelen», desimalkomma og bedre lesbarhet på iPhone.
                           // v67 (22.12.2026): alarmkodene har klar tekst med «Normalt», «Følg med» eller «Sjekk nå» (ALARMKODE).
                           // Årsskifte: strømprisen følger året (EA.kr), måneder og datoer viser årstall når perioden går over nyttår,
@@ -3685,9 +3687,7 @@ function lagTakt(P0){
       // Let etter kanten bare rett etter nye verdier (bommer vi, er det rom for én sjekk).
       // Ellers rett etter takten, med større margin jo flere takter siden sist.
       const leter = tomme === 0 && hi - lo > SMAL;
-      // Første takt å vurdere ligger rett før nå, også når Nibe Live har stått stille lenge
-      const k0 = Math.max(1, Math.floor((naa - L) / P) - 2);
-      let k = k0, g;
+      let g = hi;
       if (leter) {
         // ved start: prøv rett etter takten (klokkene går som regel likt), ellers halver
         g = lo > -Infinity ? Math.max((lo + hi) / 2, hi - d) : start ? Math.min(hi - d, 0) : hi - d;
@@ -3695,6 +3695,10 @@ function lagTakt(P0){
       }
       if (hi - lo <= SMAL) d = SMAL;
       if (lo > -Infinity) start = false;
+      // Første takt å vurdere ligger rett før nå. Margen g må trekkes fra: har Nibe Live stått, eller går mobilklokka foran,
+      // er g like stor som stansen, og uten den ble pausen til neste henting like lang.
+      const k0 = Math.max(1, Math.floor((naa - L - g) / P) - 2);
+      let k = k0;
       for (; k < k0 + 50; k++) {
         if (!leter) g = hi + margin * Math.sqrt(Math.min(k, 50));
         if (L + k * P + g >= naa + MIN_VENT) break;
@@ -3708,7 +3712,7 @@ const takt = lagTakt(RASK_MS);
 function planlegg(ms, sjekk){
   clearTimeout(_neste);
   _nesteSjekk = !!sjekk;
-  _neste = setTimeout(() => { _neste = null; if (!document.hidden) doFetch(); }, Math.max(250, ms));
+  _neste = setTimeout(() => { _neste = null; if (!document.hidden) doFetch(); }, Math.min(60000, Math.max(250, ms)));                 // aldri mer enn ett minutt, uansett hva takten sier
 }
 // «Live · 22:41:07 · 3 s»: når nye verdier kom fra Nibe Live, og hvor lenge siden
 function visStatus(){
@@ -4163,7 +4167,8 @@ function buildSone(){
 // (textContent), aldri som HTML.
 const STATUS_VAR = 'nibe_status', HELSE_EVERY = 60000, HELSE_GAMMEL = 5 * 60000;
 const HELSE_KILDE = { rest: 'Pumpens REST-API', nibeLive: 'Nibe Live', tank: 'Tanken',
-                      cop: 'COP-historikken', trend: 'Timesverdiene', bronn: 'Brønnmålingene (Brine)' };
+                      cop: 'COP-historikken', trend: 'Timesverdiene', bronn: 'Brønnmålingene (Brine)',
+                      dogn: 'Døgnarkivet (nibe_dogn)', varighet: 'Driftstiden (nibe_varighet)', garasje: 'Garasjevarselet (garasje_varsel)' };
 let helseData = null, helseFeil = null, helseLast = 0;
 async function fetchHelse(base, key){
   if (Date.now() - helseLast < HELSE_EVERY) return;
@@ -4223,6 +4228,8 @@ function helseProblemer(nu){
                  (Number.isFinite(k.min) ? ' på ' + helseTid(k.min * 60000) : '') + (k.feil ? ' (' + k.feil + ')' : '')]);
       } else if (n === 'kompressor') {
         ut.push(['alarm', 'Kompressoren er meldt på, men har stått på 0 Hz i minst 15 minutter, så pumpa gir ikke varme. Se alarmloggen på pumpa (meny 3.4), og start den på nytt hvis den ikke kommer i gang']);
+      } else if (n === 'alarmfelt') {
+        ut.push(['feil', 'Nibe Main svarer, men uten alarmstatus, så nye alarmer på pumpa oppdages ikke. Start Nibe Live på nytt i Homey']);
       } else if (type === 'delvis') {
         ut.push(['feil', 'Modulen «' + navn + '» i nibe_kjerne har manglet noen verdier i over 6 timer']);
       } else if (type === 'modul') {
@@ -4231,6 +4238,8 @@ function helseProblemer(nu){
       }
     }
   }
+  if (d && d.push && Number.isFinite(d.push.fra) && nu - d.t <= HELSE_GAMMEL)
+    ut.push(['feil', 'Varsler kommer ikke fram til telefonen, siden ' + helseTid(Math.max(0, nu - d.push.fra)) + '. Sjekk at Homey-appen er innlogget og har lov til å varsle']);
   if (eaSpurt && eaDogn && Math.floor(nu / EA_D) - eaDogn.siste > 2)
     ut.push(['feil', eaFeil ? 'Fikk ikke hentet døgnarkivet, så energianalysen viser tall til og med ' + eaDatoA(eaDogn.siste)
                             : 'Døgnarkivet er ikke oppdatert siden ' + eaDatoA(eaDogn.siste) + ' – sjekk flowen som kjører nibe_dogn']);
@@ -4313,7 +4322,7 @@ function brineSVG(d, err){
   // Eldre uker (90-min-referanse, uten w[6]) utelates – de ville gitt et sprang.
   const weeks = (d && Array.isArray(d.weeks)) ? d.weeks.filter(w => Array.isArray(w) && isFinite(w[2]) && isFinite(w[6])) : [];
   const dots  = (d && Array.isArray(d.runs) ? d.runs : [])
-    .filter(r => Array.isArray(r) && Array.isArray(r[3]) && r[8] === BRINE_REF && r[9] === 1 && (r[3][8] ?? 0) >= BRINE_LOOPS)
+    .filter(r => Array.isArray(r) && Array.isArray(r[3]) && r[8] === BRINE_REF && r[9] === 1 && !(r[7] > 30) && (r[3][8] ?? 0) >= BRINE_LOOPS)   // r[7] > 30: kompressoren hadde alt gått en stund, som i nibe_bronn
     .map(r => ({ t: r[0], v: wallOf(r[3]) }))
     .filter(p => isFinite(p.v));
   if (!weeks.length && !dots.length)
@@ -6027,12 +6036,15 @@ const EA = {
   // Målt virkningsgrad mot Carnot i rene varmetimer 14.–21.12.2026 (90 timer, 20–85 Hz): COP = (a + b·Hz)·Tk/(Tk − Tb), der Tk er
   // BT12 og Tb snittet av BT10 og BT11 i kelvin. Avviket var ± 1,3 % fra time til time. Dette er fasiten senere målinger holdes mot.
   ref: { a: 0.5599, b: -0.000783, s: 0.013 },
+  // Tappevann, 186 døgn 28.5.–21.12.2026: strøm = a + (b + c·ute)·varme, i kWh per døgn. a er det samme hver dag uansett forbruk (varmetap
+  // fra tanken), og c fanger at brønnen er kaldere om vinteren. Prøvd på døgn som ikke var med: ± 9 % per døgn og ± 4 % per uke.
+  refT: { a: 0.1877, b: 0.2535, c: -0.00244 },
   // Månedsnormaler for Bergen 1991–2020 (°C), januar til desember
   normal: [2.6, 2.3, 3.8, 7.2, 10.7, 13.6, 15.6, 15.4, 12.6, 8.6, 5.3, 3.1],
   kaldUke: -5,           // °C, kaldeste uke i en vanlig vinter (anslag). En hard vinter regnes med dut hele uka.
 };
 let eaSpurt = false, eaDogn = null, eaHend = null, eaLast = 0, eaFeil = null, eaTrend = null;
-const eaValg = { sig: '90', cop: '7', ene: '30', spa: 'alt', hen: 'alt' };
+const eaValg = { sig: '90', cop: '7', kopt: 'v', ene: '30', spa: 'alt', hen: 'alt' };
 // Alt fra Homey og nettleserens lager renses til rene tall før bruk
 function eaRens(p){
   if (!p || !Array.isArray(p.k) || !p.d || typeof p.d !== 'object') return null;
@@ -6059,7 +6071,7 @@ function eaRensHend(p){
     .map(h => [h[0], h[1], String(h[2] || '').slice(0, 30), String(h[3] || '').slice(0, 120)]) : null;
 }
 try { eaDogn = eaRens(JSON.parse(localStorage.getItem('eaCache') || 'null')); } catch (_) {}
-try { const v = JSON.parse(localStorage.getItem('eaValg') || '{}'); for (const k in eaValg) if (/^(7|30|90|365|alt)$/.test(v[k])) eaValg[k] = v[k]; } catch (_) {}
+try { const v = JSON.parse(localStorage.getItem('eaValg') || '{}'); for (const k in eaValg) if ((k === 'kopt' ? /^[vts]$/ : /^(7|30|90|365|alt)$/).test(v[k])) eaValg[k] = v[k]; } catch (_) {}
 
 // ── Felles hjelpere ──
 const eaSn = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN;
@@ -6170,26 +6182,62 @@ function eaCopTimer(L){
 }
 const eaCopDogn = dager => dager.filter(x => x.rh >= 4 && x.re > 0 && x.rb != null && x.rk != null && x.rz > 0)
   .map(x => ({ x: x.n + 0.5, c: x.rp / x.re, f: eaForventet(x.rz, x.rk, x.rb), kwh: x.rp, el: x.re, t: eaDato(x.n) })).filter(x => x.f > 1);
+// Tappevann og total: ett punkt per døgn fra pumpas egne tellere, så COP her er den samme som i «energi og SCOP per periode».
+// Forventet strøm til tappevann følger av mengden og utetemperaturen (EA.refT). For romvarme brukes avviket i de rene varmetimene på hele døgnet.
+// Romvarme uten nok rene varmetimer (alle døgn før 15.12.2026) har ingen forventet verdi, og da har totalen det heller ikke.
+function eaForvTappe(x){
+  if (!(x.pt > 0)) return x.et || 0;
+  return x.ut != null ? EA.refT.a + (EA.refT.b + EA.refT.c * x.ut) * x.pt : NaN;
+}
+function eaForvVarme(x){
+  if (!(x.pv > 0.5)) return x.ev || 0;                 // sommerdøgn uten fyring
+  const f = x.rh >= 4 && x.rp > 0 && x.re > 0 ? eaForventet(x.rz, x.rk, x.rb) : NaN;
+  return f > 1 ? x.ev * (x.rp / x.re) / f : NaN;
+}
+function eaTellerDogn(dager, total){
+  return dager.filter(x => x.f !== 2).map(x => {
+    const kwh = (x.pt || 0) + (total ? x.pv || 0 : 0), el = (x.et || 0) + (total ? x.ev || 0 : 0), fEl = eaForvTappe(x) + (total ? eaForvVarme(x) : 0);
+    return { x: x.n + 0.5, kwh, el, fEl, c: kwh / el, f: kwh / fEl, t: eaDato(x.n) };
+  }).filter(x => x.kwh > 0 && x.el > 0);
+}
+// band: ± % rundt forventet for ett punkt. normal: grense for normalt avvik (%) i 7 døgn og i lengre perioder. min: minste kWh for å tegne et døgn
+const EA_COP = {
+  v: { navn: 'COP', farge: EA_F.v, band: 3, normal: [3, 3], min: 0, sub: 'rene varmetimer', fsub: 'ved samme temperaturer og turtall' },
+  t: { navn: 'COP', farge: EA_F.t, band: 9, normal: [8, 4], min: 2, sub: 'tappevann', fsub: 'ved samme mengde og utetemperatur' },
+  s: { navn: 'SCOP', farge: EA_F.s, band: 4, normal: [4, 3], min: 2, sub: 'varme og tappevann', fsub: 'ved samme drift og forbruk' },
+};
 function eaCop(b){
-  const timer = eaValg.cop === '7', p = timer ? eaCopTimer(eaTrend) : eaCopDogn(eaSiste(eaDogn.d, eaValg.cop));
-  const kwh = eaSum(p, x => x.kwh), el = eaSum(p, x => x.el), fEl = eaSum(p, x => x.kwh / x.f), avvik = (fEl / el - 1) * 100;
-  b.innerHTML = eaKnapp('cop', [['7', '7 D'], ['90', '90 D'], ['365', '1 ÅR']]) + (p.length ? eaFlis([
-    ['Målt COP', eaTall(kwh / el, 2), '', 'rene varmetimer'], ['Forventet COP', eaTall(kwh / fEl, 2), '', 'ved samme temperaturer og turtall'],
-    ['Avvik', (avvik >= 0 ? '+' : '') + eaTall(avvik), '%', Math.abs(avvik) < 3 ? 'normalt, under 3 %' : avvik < 0 ? '⚠️ dårligere enn normalt' : 'bedre enn normalt'],
-  ]) : '') + eaLes + eaLg([['●', EA_F.v, 'målt'], ['━', '#e2eef8', 'forventet'], ['▒', 'rgba(226,238,248,.4)', '± 3 %']]);
-  const g = b.querySelector('.ea-g');
-  if (p.length < 2) { g.innerHTML = eaMeld(timer && !eaTrend ? eaFeil || 'Henter timesverdier' : 'Samler rene varmetimer. Lagringen startet 14.12.2026.'); return; }
-  const lo = p[0].x - 0.2, hi = p[p.length - 1].x + 0.2, alle = p.flatMap(x => [x.c, x.f]), xt = [], steg = Math.max(1, Math.round((hi - lo) / 7));
+  const slag = eaValg.kopt, K = EA_COP[slag], varme = slag === 'v', uke = eaValg.cop === '7', timer = varme && uke, lang = !varme && !uke, dager = eaSiste(eaDogn.d, eaValg.cop);
+  const p = timer ? eaCopTimer(eaTrend) : varme ? eaCopDogn(dager) : eaTellerDogn(dager, slag === 's');
+  if (varme) for (const x of p) x.fEl = x.kwh / x.f;
+  const cop = a => eaSum(a, x => x.kwh) / eaSum(a, x => x.el), q = p.filter(x => x.fEl > 0), fCop = eaSum(q, x => x.kwh) / eaSum(q, x => x.fEl), avvik = (cop(q) / fCop - 1) * 100, grense = K.normal[uke ? 0 : 1], band = lang ? K.normal[0] : K.band;
+  b.innerHTML = eaKnapp('kopt', [['v', 'VARME'], ['t', 'TAPPEVANN'], ['s', 'TOTAL']]) + eaKnapp('cop', [['7', '7 D'], ['90', '90 D'], ['365', '1 ÅR']]) + (p.length ? eaFlis([
+    ['Målt ' + K.navn, eaTall(cop(p), 2), '', varme ? K.sub : `${K.sub}, ${p.length} døgn`],
+    ['Forventet ' + K.navn, eaTall(fCop, 2), '', q.length && q.length < p.length ? `i ${q.length} døgn med full måling, der målt er ${eaTall(cop(q), 2)}` : K.fsub],
+    ['Avvik', (avvik >= 0 ? '+' : '') + eaTall(avvik), '%', !q.length ? 'for få målinger' : Math.abs(avvik) < grense ? `normalt, under ${grense} %` : avvik < 0 ? '⚠️ dårligere enn normalt' : 'bedre enn normalt'],
+  ]) : '') + eaLes + eaLg([['●', K.farge, lang ? 'målt per døgn' : 'målt'], ...(lang ? [['━', K.farge, 'målt, 7 døgn samlet']] : []), ['━', '#e2eef8', lang ? 'forventet, 7 døgn samlet' : 'forventet'], ['▒', 'rgba(226,238,248,.4)', `± ${band} %`]]);
+  const g = b.querySelector('.ea-g'), vis = p.filter(x => x.kwh >= K.min);
+  if (vis.length < 2) { g.innerHTML = eaMeld(timer && !eaTrend ? eaFeil || 'Henter timesverdier' : varme ? 'Samler rene varmetimer. Lagringen startet 14.12.2026.' : 'For lite forbruk i perioden'); return; }
+  // Enkeltdøgn spriker, så i lange perioder tegnes kurvene for de siste sju døgnene samlet. Forventet krever minst fire døgn med verdi
+  const siste7 = (a, x) => a.filter(y => y.x <= x.x && y.x > x.x - 7);
+  const kurve = lang ? vis.map(x => { const u = siste7(q, x); return { x: x.x, f: u.length < 4 ? NaN : eaSum(u, y => y.kwh) / eaSum(u, y => y.fEl) }; }) : vis;
+  const lo = vis[0].x - 0.2, hi = vis[vis.length - 1].x + 0.2, alle = vis.map(x => x.c).concat(kurve.map(x => x.f)).filter(Number.isFinite), xt = [], steg = Math.max(1, Math.round((hi - lo) / 7));
   for (let n = Math.ceil(lo); n <= hi; n += steg) xt.push([n, eaDato(n)]);
-  const o = eaRamme(g, 170, { lo: Math.min(...alle) * .95, hi: Math.max(...alle) * 1.05 }, { lo, hi }, xt, 'COP', 'Målt og forventet COP');
-  const maksHull = timer ? 0.35 : 4, biter = []; p.forEach((x, i) => { if (!i || x.x - p[i - 1].x > maksHull) biter.push([]); biter[biter.length - 1].push(x); });
+  const o = eaRamme(g, 170, { lo: Math.min(...alle) * .95, hi: Math.max(...alle) * 1.05 }, { lo, hi }, xt, K.navn, `Målt og forventet ${K.navn}`);
+  // Forventet: en ny bit når verdien mangler eller hullet er for langt
+  const maksHull = timer ? 0.35 : 4, biter = []; let forrige = null;
+  for (const x of kurve) { if (!(x.f > 0)) { forrige = null; continue; } if (!forrige || x.x - forrige.x > maksHull) biter.push([]); biter[biter.length - 1].push(x); forrige = x; }
   for (const s of biter) {
     if (s.length < 2) { o.g += `<circle cx="${o.f1(o.px(s[0].x))}" cy="${o.f1(o.py(s[0].f))}" r="1.5" fill="#e2eef8"/>`; continue; }
-    o.g += `<polygon points="${s.map(x => o.f1(o.px(x.x)) + ',' + o.f1(o.py(x.f * 1.03))).concat(s.slice().reverse().map(x => o.f1(o.px(x.x)) + ',' + o.f1(o.py(x.f * .97)))).join(' ')}" fill="rgba(226,238,248,.15)"/>` + o.kurve(s.map(x => [x.x, x.f]), '#e2eef8', 'stroke-opacity=".8"');
+    const kant = u => s.map(x => o.f1(o.px(x.x)) + ',' + o.f1(o.py(x.f * (1 + u * band / 100))));
+    o.g += `<polygon points="${kant(1).concat(kant(-1).reverse()).join(' ')}" fill="rgba(226,238,248,.15)"/>` + o.kurve(s.map(x => [x.x, x.f]), '#e2eef8', 'stroke-opacity=".8"');
   }
-  for (const x of p) o.g += `<circle cx="${o.f1(o.px(x.x))}" cy="${o.f1(o.py(x.c))}" r="2.6" fill="${EA_F.v}"/>`;
+  for (const x of vis) o.g += `<circle cx="${o.f1(o.px(x.x))}" cy="${o.f1(o.py(x.c))}" r="${lang ? 1.8 : 2.6}" fill="${K.farge}"${lang ? ' fill-opacity=".5"' : ''}/>`;
+  if (lang) o.g += o.kurve(vis.map(x => [x.x, cop(siste7(p, x))]), K.farge);
   g.innerHTML = o.g + '</svg>';
-  eaPek(g, p.map(x => o.px(x.x)), i => `${p[i].t} · målt ${eaTall(p[i].c, 2)} · forventet ${eaTall(p[i].f, 2)} (${p[i].c >= p[i].f ? '+' : ''}${eaTall((p[i].c / p[i].f - 1) * 100)} %)`, `${p.length} ${timer ? 'rene varmetimer siste 7 døgn' : 'døgn med minst fire rene varmetimer'}`, o);
+  const tekst = x => `${x.t} · målt ${eaTall(x.c, 2)}` + (x.f > 0 ? ` · forventet ${eaTall(x.f, 2)} (${x.c >= x.f ? '+' : ''}${eaTall((x.c / x.f - 1) * 100)} %)` : '') + (varme ? '' : ` · ${eaTall(x.kwh)} kWh`);
+  eaPek(g, vis.map(x => o.px(x.x)), i => tekst(vis[i]), timer ? `${p.length} rene varmetimer siste 7 døgn` : varme ? `${p.length} døgn med minst fire rene varmetimer`
+    : `${eaTall(eaSum(p, x => x.kwh), 0)} kWh varme av ${eaTall(eaSum(p, x => x.el), 0)} kWh strøm`, o);
 }
 
 // ── 3. Energi per døgn og måned ──
@@ -6271,10 +6319,10 @@ function eaBro(b){
   if (fit && s) try { const u = Math.min(1, Math.max(.1, wellSLam(fit) || .2)); P = eaPrognose(fit, dager, s, aar); kald = eaPrognose(fit, dager, s, aar, -u); varm = eaPrognose(fit, dager, s, aar, u); } catch (_) { P = null; }
   const n = P && P.ut.length ? P.ut : null, f = n && n[0], z = n && n[Math.min(9, n.length - 1)];
   b.innerHTML = eaFlis([['Hentet fra fjellet', eaTall(tot, 0), 'kWh', `siden ${eaDatoA(dager[0].n)} · ${eaTall(tot / WELL.L, 0)} kWh per meter`]].concat(n ? [
-    [`Kaldeste uke ${f.aar}`, eaTall(f.vanlig.snitt), '°C', `hard vinter ${eaTall(f.hard.snitt)} °C`],
-    [`Kaldeste uke ${z.aar}`, eaTall(z.vanlig.snitt), '°C', `hard vinter ${eaTall(z.hard.snitt)} °C`]] : []))
-    + '<div class="ws-lab ea-h">Uttak per måned</div>' + '<div>' + eaLes + '</div>' + (n ? '<div class="ws-lab ea-h">Væsken i kaldeste uke, prognose</div><div>' + eaLes + '</div>'
-    + eaLg([['━', '#38bdf8', 'vanlig vinter'], ['┅', '#a5b4fc', 'hard vinter'], ['▒', 'rgba(56,189,248,.5)', 'usikkerhet']]) : eaMeld('Prognosen vises når brønnens egenskaper er regnet ut'));
+    [`Prognose brønnvæske ${f.aar}`, eaTall(f.vanlig.snitt), '°C', `i kaldeste uke, beregnet · hard vinter ${eaTall(f.hard.snitt)} °C`],
+    [`Prognose brønnvæske ${z.aar}`, eaTall(z.vanlig.snitt), '°C', `i kaldeste uke, beregnet · hard vinter ${eaTall(z.hard.snitt)} °C`]] : []))
+    + '<div class="ws-lab ea-h">Uttak per måned</div>' + '<div>' + eaLes + '</div>' + (n ? '<div class="ws-lab ea-h">Prognose: væsken i brønnkretsen i kaldeste uke, snitt av BT10 og BT11</div><div>' + eaLes + '</div>'
+    + eaLg([['━', '#38bdf8', 'vanlig vinter'], ['┅', '#a5b4fc', 'hard vinter'], ['▒', 'rgba(56,189,248,.5)', 'usikkerhet']]) : eaMeld(fit ? 'Prognosen vises når det er nok kalde døgn til å regne husets varmebehov' : 'Prognosen vises når brønnens egenskaper er regnet ut'));
   const gs = b.querySelectorAll('.ea-g'), o = eaSoyler(gs[0], 150, gr, x => [[uttak(x), '#38bdf8']], 'kWh', 'Uttak fra brønnen per måned'); gs[0].innerHTML = o.g + '</svg>';
   eaPek(gs[0], gr.map((x, i) => o.px(i)), i => `${EA_MND[gr[i].k % 12]} ${gr[i].aar} · ${eaTall(uttak(gr[i]), 0)} kWh · ${eaTall(uttak(gr[i]) * 1000 / 24 / gr[i].d.length / WELL.L)} W/m i snitt${gr[i].d.length < 28 ? ` · ${gr[i].d.length} døgn` : ''}`, 'Levert energi minus strøm', o);
   if (!n) return;
@@ -6354,7 +6402,7 @@ async function fetchEa(base, key){
 }
 document.addEventListener('click', e => {
   const v = e.target.closest('[data-ea]'), f = e.target.closest('[data-fane]');
-  if (v) { eaValg[v.dataset.ea] = v.dataset.v; try { localStorage.setItem('eaValg', JSON.stringify(eaValg)); } catch (_) {} buildEa(v.dataset.ea); }
+  if (v) { eaValg[v.dataset.ea] = v.dataset.v; try { localStorage.setItem('eaValg', JSON.stringify(eaValg)); } catch (_) {} buildEa(v.dataset.ea === 'kopt' ? 'cop' : v.dataset.ea); }
   if (f) {
     const b = document.getElementById(f.getAttribute('aria-controls')), aapen = b.classList.toggle('open');
     f.classList.toggle('open', aapen); f.setAttribute('aria-expanded', aapen);
