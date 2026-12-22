@@ -15,7 +15,7 @@
 <meta name="referrer" content="no-referrer"/>
 <!-- Sikkerhet (v66): bare scriptet i denne fila får kjøre, og siden kan bare hente data fra Homey-skyen. sha256 er fingeravtrykket av
      scriptet. Endres én bokstav i det, må fingeravtrykket regnes ut på nytt med «node verktoy/csp.mjs», ellers stopper appen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0sLUf8fHX5DNvUbDx1R97EYGDlVgS+bpUvD1Tkq/pRg='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+diNJi5F29BHFcL6nhqzytn+ajMNOyiEcmRTrmhDFSo='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
 <style>
 @font-face{font-family:'DM Mono';font-weight:300;font-display:swap;src:url(fonts/dm-mono-300.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:400;font-display:swap;src:url(fonts/dm-mono-400.woff2) format('woff2')}
@@ -64,6 +64,11 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
   gap:8px;padding:.5rem max(1rem,var(--safe-r)) .5rem max(1rem,var(--safe-l))}
 .hdr-s{font:500 10px/1 var(--m);color:var(--t3);letter-spacing:.05em;
   transition:color .3s}
+.hdr-v{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;border:0;border-top:1px solid rgba(255,255,255,.08);cursor:pointer;
+  padding:.4rem max(1rem,var(--safe-r)) .4rem max(1rem,var(--safe-l));background:rgba(245,158,11,.16);color:#fcd34d;font:600 13px/1.3 var(--f);text-align:left;touch-action:manipulation;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hdr-v.alarm{background:rgba(239,68,68,.2);color:#fecaca}
+#helsePanel{scroll-margin-top:12px}
 .hdr-s.live{color:#22c55e}.hdr-s.err{color:#f87171}.hdr-s.gammel{color:#f59e0b}
 .wrap.foreldet{opacity:.55;transition:opacity .3s}
 
@@ -72,14 +77,12 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
 /* ── PIPE ANIMATIONS ── */
 /* Hot TUR: VP→tank (right) | Cold Retur: tank→VP (left)
    Brine UT: VP→borehole (down) | Brine INN: borehole→VP (up) */
-@keyframes flowR{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
-@keyframes flowL{from{stroke-dashoffset:0}to{stroke-dashoffset:40}}
-@keyframes flowD{from{stroke-dashoffset:0}to{stroke-dashoffset:40}}
-@keyframes flowU{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
-.pf-hot {stroke-dasharray:14 12;animation:flowR 2.2s linear infinite}
-.pf-cold{stroke-dasharray:14 12;animation:flowR 2.2s linear infinite}
-.pf-geoO{stroke-dasharray:13 12;animation:flowU 2.8s linear infinite}
-.pf-geoI{stroke-dasharray:13 12;animation:flowU 2.8s linear infinite}
+@keyframes flowR{from{stroke-dashoffset:52}to{stroke-dashoffset:0}}
+@keyframes flowU{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}
+.pf-hot {stroke-dasharray:14 12;animation:flowR 2.86s linear infinite}
+.pf-cold{stroke-dasharray:14 12;animation:flowR 2.86s linear infinite}
+.pf-geoO{stroke-dasharray:13 12;animation:flowU 3.5s linear infinite}
+.pf-geoI{stroke-dasharray:13 12;animation:flowU 3.5s linear infinite}
 .pf-geo-off{stroke-dasharray:none;animation:none}
 .pf-off {stroke-dasharray:none;animation:none}
 
@@ -129,7 +132,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
 .wave{animation:waveDrift 3.5s linear infinite;
   transform-box:fill-box;will-change:transform}
 @media(prefers-reduced-motion:reduce){
-  .bub,.heatp,.vp-pulse,.wave,.wave-rev,.glint{animation:none}
+  .bub,.heatp,.vp-pulse,.wave,.wave-rev,.glint,.pf-hot,.pf-cold,.pf-geoO,.pf-geoI{animation:none}
 }
 
 /* ── VP Internal picture overlay ── */
@@ -151,7 +154,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
 .vpi-vert{transform:translate(-50%,-50%) rotate(270deg);white-space:nowrap}
 .vpi-b,.vpi-l,.vpi-sm{cursor:pointer}
 .vpi-b::after,.vpi-l::after,.vpi-sm::after{
-  content:'';position:absolute;inset:-14px -12px;background:transparent}
+  content:'';position:absolute;inset:-5px -4px;background:transparent}   /* merkene ligger tett: større flater dekker naboen */
 
 /* ── LAYOUT ── */
 .wrap{padding:.7rem max(1rem,var(--safe-r)) calc(1.5rem + var(--safe-bot)) max(1rem,var(--safe-l));
@@ -186,7 +189,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
 .sv{font:500 13px/1 var(--m);color:var(--t1)}
 
 /* ── METRIC CARDS ── */
-.mg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .mc{background:var(--s2);border:1px solid var(--b1);
   border-radius:10px;padding:9px 11px;
   cursor:pointer;touch-action:manipulation;transition:border-color .12s}
@@ -241,7 +244,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
 .ws-sym sub{font-size:.75em}
 
 /* ── Tidsvindu-velger for SCOP-grafen ── */
-.sr-w{display:flex;gap:5px;justify-content:flex-end;margin-top:13px;padding:0 2px}
+.sr-w{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;margin-top:13px;padding:0 2px}
 .sr-b{appearance:none;-webkit-appearance:none;cursor:pointer;
   font:700 8.5px/1 var(--f);letter-spacing:1.1px;color:var(--t3);
   padding:5px 10px;border-radius:6px;
@@ -292,7 +295,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
 .tm-t{font:600 12px/1.35 var(--f);color:var(--t2);letter-spacing:.02em}
 .tm-v{font:500 22px/1.15 var(--m);color:var(--t1);margin-top:3px}
 .tm-v small{font-size:11px;color:var(--t3);margin-left:4px}
-.tm-x{flex:none;width:40px;height:40px;margin:-4px -4px 0 0;padding:0;
+.tm-x{flex:none;width:44px;height:44px;margin:-4px -4px 0 0;padding:0;
   display:flex;align-items:center;justify-content:center;cursor:pointer;
   border-radius:12px;border:1px solid var(--b2);background:rgba(255,255,255,.05);color:var(--t1);
   -webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -329,7 +332,7 @@ html.tm-laast,html.tm-laast body{overflow:hidden}
 /* ── CONFIG ── */
 .cfg{background:var(--s1);border:1px solid var(--b1);
   border-radius:14px;overflow:hidden;margin-top:.7rem}
-.cft{width:100%;padding:.7rem .95rem;background:none;border:none;
+.cft{width:100%;min-height:44px;padding:.7rem .95rem;background:none;border:none;
   color:var(--t2);font:400 12px/1 var(--f);cursor:pointer;
   display:flex;align-items:center;justify-content:space-between;
   gap:8px;text-align:left;touch-action:manipulation;
@@ -388,6 +391,7 @@ label.ex-r>span{flex:1;min-width:0}
     <span id="vMod" style="font:600 11px/1 var(--f);color:var(--teal);
       letter-spacing:.04em">–</span>
   </div>
+  <button type="button" class="hdr-v" id="varselLinje" style="display:none"></button>
 </div>
 
 <div class="tm" id="tm" aria-hidden="true">
@@ -410,7 +414,7 @@ label.ex-r>span{flex:1;min-width:0}
 
 <div class="wrap">
   <div class="scene">
-    <svg id="svg" viewBox="0 0 680 355"
+    <svg id="svg" viewBox="0 0 566 372"
          xmlns="http://www.w3.org/2000/svg"
          preserveAspectRatio="xMidYMid meet"
          aria-hidden="true"></svg>
@@ -518,7 +522,7 @@ label.ex-r>span{flex:1;min-width:0}
       </div>
       <div class="cap-t">
         <div class="cap-f" id="vCapFill" style="clip-path:inset(0 100% 0 0)"></div>
-        <div class="cap-s" style="left:55.2%"></div>
+        <div class="cap-s" id="vCapGr"></div>
       </div>
     </div>
     <div class="sr-w" id="scopRangeBtns"></div>
@@ -703,7 +707,7 @@ label.ex-r>span{flex:1;min-width:0}
       <label class="ex-r"><input type="checkbox" id="exVar" checked>
         <span>Brønnanalyse, historikk, COP-timer og timesverdier <span class="ex-n">Logic-variabler</span></span></label>
       <label class="ex-r"><input type="checkbox" id="exIns" checked>
-        <span>Innsikt: kompressorfrekvens, GP2, effekt, BT10, BT11, BT50, ute <span class="ex-n">krever «Vis logger» på API-nøkkelen</span></span></label>
+        <span>Innsikt: kompressorfrekvens, GP2, effekt, BT10, BT11, innetemperatur, ute <span class="ex-n">krever «Vis logger» på API-nøkkelen</span></span></label>
       <div class="ex-r">Periode
         <select id="exRes">
           <option value="last24Hours">siste døgn</option>
@@ -765,7 +769,8 @@ if (window.top !== window.self) { document.documentElement.textContent = ''; thr
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 69;   // v69 (22.12.2026): COP for tappevann og total SCOP mot forventet, tydelig prognose for brønnvæsken, statusteksten
+const APP_VERSION = 70;   // v70: rettelser etter gjennomgang 4.
+                          // v69 (22.12.2026): COP for tappevann og total SCOP mot forventet, tydelig prognose for brønnvæsken, statusteksten
                           // ved feil vises, og hentingen stopper ikke opp når Nibe Live har stått.
                           // v68 (22.12.2026): rettelser etter gjennomgangen med flere agenter. Raskere brønnberegning, tydelig beskjed når tall er
                           // gamle, en avvist nøkkel stopper ikke hentingen, «Glem nøkkelen», desimalkomma og bedre lesbarhet på iPhone.
@@ -890,7 +895,6 @@ const TANK_SENSORS = [
 // DC-enhetene (Device Capabilities)
 const N = {
   scop   : 'devicecapabilities_number.number1', // from DC device
-  scopDev:   'Nibe S1256-8kw',
   scop24Cap: 'devicecapabilities_number.number1',
 };
 
@@ -1116,6 +1120,8 @@ function trBronn(r, side){
 // ── Seriene ─────────────────────────────────────────────────
 // inn: verdiene fra Innsikt som trengs (tom = bare fra nibe_trend)
 // f: timespost → verdi · d: desimaler · enh: enhet · type: snitt|teller|andel
+// Tempsone slik flisa viser den: snittet i tideler, avrundet opp på 0,05
+const tempsone = (a, b) => Number.isFinite(a) && Number.isFinite(b) ? Math.round((Math.round(a * 10) + Math.round(b * 10)) / 2) / 10 : null;
 const trM   = (k, d, enh) => ({ inn: [k], f: r => r[k], d, enh });
 const trCop = k => ({ inn: [k], f: r => trPos(r[k]), d: 2, enh: '' });
 const TRS = {
@@ -1165,12 +1171,12 @@ const TRS = {
   // forklaringen). Står sist, så de andre linjene beholder fargene sine.
   // v54: Tempsone (det flisen viser) som siste linje. v57: snittet av stue og
   // kjøkken (sone 1), regnet fra timesverdiene – også bakover i tid
-  stue:  { d: 1, enh: '°C', sone: true, linjer: [
+  stue:  { d: 1, enh: '°C', sone: true, f: r => tempsone(r.romT, r.romT2) ?? r.romT ?? r.romT2, linjer: [
            { navn: 'Stue', f: r => r.romT },
            { navn: 'Ønsket', f: r => r.soneSp, stiplet: true },
            { navnF: rom2Navn, f: r => r.romT2, valgfri: true },
            { navn: 'Tempsone', f: r => Number.isFinite(r.romT) && Number.isFinite(r.romT2) ? (r.romT + r.romT2) / 2 : null,
-             valgfri: true, farge: '#f472b6' }] },   // v56: egen farge (rosa)
+             valgfri: true, farge: '#f472b6', hoved: true }] },   // v56: egen farge (rosa)
   romRH: { d: 0, enh: '%', sone: true, linjer: [
            { navn: 'Stue', f: r => r.romRH },
            { navnF: rom2Navn, f: r => r.romRH2, valgfri: true }] },
@@ -1329,11 +1335,11 @@ function trFra(t){ const h = new Date(Math.floor(t / 3600000) * 3600000); return
 const trFarge = (l, i) => l.farge || TR_FARGE[i % TR_FARGE.length];
 function trStatTekst(D, def){
   const ls = D.linjer.filter(l => l.pts.length);
-  const l = ls[0], v = l.pts.map(p => p.v), enh = def.enh ? ' ' + def.enh : '';
+  const l = ls.find(x => x.hoved) || ls[0], v = l.pts.map(p => p.v), enh = def.enh ? ' ' + def.enh : '';
   let s;
   if (def.type === 'teller') s = `økning ${v[v.length - 1] - v[0] >= 0 ? '+' : ''}${trFmt(v[v.length - 1] - v[0], def.d)}${enh}`;
   else if (def.type === 'andel') s = ls.map(x => (x.navn ? x.navn + ' ' : 'snitt ') + trFmt(trSn(x.pts.map(p => p.v)), 0) + ' %').join(' · ');
-  else s = `min ${trFmt(Math.min(...v), def.d)} · snitt ${trFmt(trSn(v), def.d)} · maks ${trFmt(Math.max(...v), def.d)}${enh}`;
+  else s = (ls.length > 1 && l.navn ? l.navn + ': ' : '') + `min ${trFmt(Math.min(...v), def.d)} · snitt ${trFmt(trSn(v), def.d)} · maks ${trFmt(Math.max(...v), def.d)}${enh}`;
   const forste = Math.min(...ls.map(x => x.pts[0].t));
   if (D.oppl === 'd') s += ` · ${l.pts.length} døgnestimat`;
   else if (forste > D.t0 + 3 * 3600000) s += ' · fra ' + trFra(forste);
@@ -1380,7 +1386,7 @@ function trNaaTekst(a){
   const tekst = v != null && isFinite(v) ? trFmt(v, def.d) + (def.enh ? `<small>${def.enh}</small>` : '') : '–';
   // Romsonen (v46): siste gyldige måling – nedtonet med måletid når den er over 15 min gammel, som flisa
   if (def.sone && v != null) {
-    const x = soneVis(id === 'romRH' ? 'romRH' : 'romT');
+    const xs = (id === 'romRH' ? ['romRH'] : ['romT', 'romT2']).map(k => soneVis(k)).filter(Boolean), x = xs.sort((a, b) => a.t - b.t)[0];
     if (x && x.gammel) return `<span style="opacity:.5" title="Målt ${soneTid(x.t)}">${tekst}</span>`;
   }
   return tekst;
@@ -1430,6 +1436,7 @@ function trLoggTimer(L, nu){
       const rec = { kilde: 'L', t: h * 3600000, del: !ferdig,
                     tc: ferdig ? h * 3600000 + 1800000 : (h * 3600000 + Math.min(nu, Number.isFinite(n.t) ? n.t : nu)) / 2 };
       n.keys.forEach((k, i) => { if (n.n[i] > 0 && Number.isFinite(n.s[i])) rec[k] = n.s[i] / n.n[i]; });
+      rec._m = n.m;                                                // antall prøver, som i de ferdige timene
       m.set(h, rec);
     }
   }
@@ -1573,7 +1580,7 @@ async function trData(id, medIns){
   let sist = L.naa && Number.isFinite(L.naa.t) && L.naa.t > 0 ? L.naa.t : null;
   if (sist == null && L.hist && L.hist.rader.length) sist = (L.hist.rader[L.hist.rader.length - 1][0] + 60) * 60000;
   return { oppl: 't', t0, t1: nu, logg: L.funnet, loggSist: sist, trengerIns: trenger,
-    linjer: linjer.map(l => ({ navn: l.navnF ? l.navnF() : l.navn, farge: l.farge, stiplet: l.stiplet, valgfri: l.valgfri,
+    linjer: linjer.map(l => ({ navn: l.navnF ? l.navnF() : l.navn, farge: l.farge, stiplet: l.stiplet, valgfri: l.valgfri, hoved: l.hoved,
       pts: recs.map(r => { let v = null; try { v = l.f(r); } catch (_) {} return { t: Math.min(r.tc, nu), v }; })
                .filter(p => p.v != null && Number.isFinite(p.v) && p.t >= t0) }))
       .filter(l => !(l.valgfri && !l.pts.length)) };
@@ -1804,12 +1811,20 @@ function trScrub(svg, g){
 // HOVED-ILLUSTRASJON – buildSvg(temps, nibe)
 // Tank · Varmepumpe · Borehole · Rør · Vannanimasjon
 // ═══════════════════════════════════════════
+// Tegningen bygges på nytt ved hver henting. Uten dette begynner boblene, bølgene og stripene på nytt hver gang.
+// currentTime og ikke startTime: da holder pausen utenfor skjermen (.ro) seg.
+function animFortsett(id){
+  const t = document.timeline.currentTime;
+  for (const a of document.getElementById(id).getAnimations({ subtree: true })) a.currentTime = t;
+}
 function buildSvg(temps, nibe) {
-  const tCX=96, tW=68, tTop=24, tBot=330, tH=tBot-tTop, tRx=12, eRy=10;
-  const lblX=14, dotX=tCX-tW/2-3;
-  const vpX=248, vpY=46, vpW=110, vpH=265;
+  // Tegningen er 566 enheter bred. På iPhone 17 er en enhet ca. 0,65 punkt, så verdier (V) er 17 og navn (NV) 12 for å kunne leses
+  const V=17, NV=12;
+  const tCX=100, tW=60, tTop=36, tBot=346, tH=tBot-tTop, tRx=12, eRy=10;
+  const lblX=30, dotX=tCX-tW/2-3;
+  const vpX=236, vpY=56, vpW=122, vpH=277;
   const vpRX = vpX+vpW;
-  const wCX=590, wBotY=330;
+  const wCX=508, wBotY=332;
   const p1x=wCX-10, p2x=wCX+10;
 
   // ── Fill logic ──
@@ -1825,7 +1840,7 @@ function buildSvg(temps, nibe) {
 
   // Tank fill
   const vpHeat = isHeat && turVP != null && turVP > (returT + 3);
-  const pClass = pwr > 0.2 ? '' : 'pf-off';
+  const pClass = pwr > 0.2 && !isDHW ? '' : 'pf-off';            // under tappevann går vannet til berederen
   // bClass: stop brine animation when compressor < 1 Hz (standby only)
   const bClass = (nibe.hz != null && nibe.hz >= 1) ? '' : 'pf-geo-off';
 
@@ -1842,7 +1857,7 @@ function buildSvg(temps, nibe) {
   if (target != null && isFinite(target)) {
     const span = Math.max(3, target - FLOOR);   // klamret så baren ikke kollapser i mildvær
     fillF = Math.min(.96, Math.max(.04, (snitt - FLOOR) / span));
-    surplusDeg = snitt - target;                 // > 0 = overskudd over behovet
+    if (vld.length === temps.length) surplusDeg = snitt - target;                 // > 0 = overskudd over behovet
   } else {
     fillF = Math.min(.96, Math.max(.04, (snitt - FLOOR) / 15));
   }
@@ -1850,8 +1865,8 @@ function buildSvg(temps, nibe) {
   const fillY = tBot - tH*fillF;
   const wB=tCol(snitt), wL=lc(wB,55), wD=dc(wB,35), wS=lc(wB,75);
 
-  const hotY=tTop+27, coldY=tBot-27;
-  const boY=vpY+vpH*0.28, biY=vpY+vpH*0.72;
+  const hotY=tTop+44, coldY=tBot-46;
+  const boY=vpY+vpH*0.24, biY=vpY+vpH*0.62;
   const geoEndY=wBotY-42, pipeDeep=geoEndY+20, R=15;
   const flangeTopY=geoEndY, flangeThick=12;
   const groundY=flangeTopY+flangeThick+6;
@@ -1925,18 +1940,18 @@ function buildSvg(temps, nibe) {
   s+=`<path d="${iAnimPath}" fill="none" stroke="#5eead4" stroke-width="5" stroke-linecap="round" class="pf-geoI ${bClass}" opacity=".7"/>`;
 
   // Arrows + labels
-  const bMid=vpRX+(wCX-vpRX)/2-10;
+  const bMid=vpRX+(wCX-vpRX)/2-17;
   for(let i=0;i<2;i++){
-    const ax=vpRX+16+i*52;
+    const ax=vpRX+12+i*40;
     s+=`<polygon points="${ax},${boY-4} ${ax+8},${boY} ${ax},${boY+4}" fill="#065f46" opacity=".8"/>`;
     s+=`<polygon points="${ax+8},${biY-4} ${ax},${biY} ${ax+8},${biY+4}" fill="#5eead4" opacity=".8"/>`;
   }
   const boTxt=nibe.brineOt!=null?`${kom(nibe.brineOt, 1)} °C`:'–';
   const biTxt=nibe.brineIn!=null?`${kom(nibe.brineIn, 1)} °C`:'–';
-  s+=`<text x="${bMid}" y="${boY-13}" text-anchor="middle" font-size="11" font-family="DM Mono,monospace" fill="#047857" font-weight="500">${boTxt}</text>`;
-  s+=`<text x="${bMid}" y="${boY-25}" text-anchor="middle" font-size="8" font-family="Syne,sans-serif" fill="#047857" letter-spacing="1" opacity=".85">BRINE UT</text>`;
-  s+=`<text x="${bMid}" y="${biY+19}" text-anchor="middle" font-size="11" font-family="DM Mono,monospace" fill="#5eead4" font-weight="500">${biTxt}</text>`;
-  s+=`<text x="${bMid}" y="${biY+30}" text-anchor="middle" font-size="8" font-family="Syne,sans-serif" fill="#2dd4bf" letter-spacing="1" opacity=".85">BRINE INN</text>`;
+  s+=`<text x="${bMid}" y="${boY-15}" text-anchor="middle" font-size="${V}" font-family="DM Mono,monospace" fill="#10b981" font-weight="500">${boTxt}</text>`;
+  s+=`<text x="${bMid}" y="${boY-34}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#10b981" letter-spacing=".6" opacity=".9">BRINE UT</text>`;
+  s+=`<text x="${bMid}" y="${biY+25}" text-anchor="middle" font-size="${V}" font-family="DM Mono,monospace" fill="#5eead4" font-weight="500">${biTxt}</text>`;
+  s+=`<text x="${bMid}" y="${biY+41}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#2dd4bf" letter-spacing=".6" opacity=".9">BRINE INN</text>`;
 
   // ── HOT & COLD PIPES ──
   s+=`<path d="M${tCX+tW/2},${hotY} H${vpEnter}" fill="none" stroke="#7c2d12" stroke-width="13" stroke-linecap="round" opacity=".22" transform="translate(0,3)"/>`;
@@ -1952,20 +1967,20 @@ function buildSvg(temps, nibe) {
   const pmid=tCX+tW/2+(vpX-tCX-tW/2)/2;
   const hTxt=temps[0]!=null?`${kom(temps[0], 1)} °C`:'–';
   const cTxt=temps[4]!=null?`${kom(temps[4], 1)} °C`:'–';
-  s+=`<text x="${pmid}" y="${hotY-12}" text-anchor="middle" font-size="11" font-family="DM Mono,monospace" fill="#f97316" font-weight="500">${hTxt}</text>`;
-  s+=`<text x="${pmid-22}" y="${hotY-24}" text-anchor="middle" font-size="8" font-family="Syne,sans-serif" fill="#9a4a20" letter-spacing="1">VARM TUR</text>`;
+  s+=`<text x="${pmid}" y="${hotY-15}" text-anchor="middle" font-size="${V}" font-family="DM Mono,monospace" fill="#f97316" font-weight="500">${hTxt}</text>`;
+  s+=`<text x="${pmid}" y="${hotY-34}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#ea8a50" letter-spacing=".6">VARM TUR</text>`;
   const calcTxt = nibe.calcSupply!=null ? `(${kom(nibe.calcSupply, 1)}°)` : '';
-  if(calcTxt) s+=`<text x="${pmid+25}" y="${hotY-24}" text-anchor="middle" font-size="8" font-family="DM Mono,monospace" fill="#9a4a20">${calcTxt}</text>`;
-  s+=`<text x="${pmid}" y="${coldY+18}" text-anchor="middle" font-size="11" font-family="DM Mono,monospace" fill="#38bdf8" font-weight="500">${cTxt}</text>`;
-  s+=`<text x="${pmid}" y="${coldY+29}" text-anchor="middle" font-size="8" font-family="Syne,sans-serif" fill="#1a608a" letter-spacing="1">KALD RETUR</text>`;
+  if(calcTxt) s+=`<text x="${pmid-20}" y="${hotY+24}" text-anchor="middle" font-size="13" font-family="DM Mono,monospace" fill="#ea8a50">${calcTxt}</text>`;
+  s+=`<text x="${pmid}" y="${coldY+25}" text-anchor="middle" font-size="${V}" font-family="DM Mono,monospace" fill="#38bdf8" font-weight="500">${cTxt}</text>`;
+  s+=`<text x="${pmid}" y="${coldY+41}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#4aa3d0" letter-spacing=".2">KALD RETUR</text>`;
 
   // ── Heating pump symbol on TUR pipe ──
   {
-    const pumpX = pmid + 39, pumpY = hotY;
-    const pR = 7.5;
+    const pumpX = pmid + 34, pumpY = hotY;
+    const pR = 9;
     const hpVal = nibe.hpPct;
     const hpRunning = hpVal != null && hpVal > 0;
-    const hpCol = hpRunning ? '#f97316' : '#3d5878';
+    const hpCol = hpRunning ? '#f97316' : '#6d8db0';
     // Circle
     s+=`<circle cx="${pumpX}" cy="${pumpY}" r="${pR}"
          fill="#0a1525" stroke="${hpCol}" stroke-width="1.4" opacity=".9"/>`;
@@ -1974,17 +1989,17 @@ function buildSvg(temps, nibe) {
          fill="${hpCol}" opacity=".8" transform="rotate(180,${pumpX},${pumpY})"/>`;
     // Percentage below
     const hpTxt = hpVal != null ? `${Math.round(hpVal)}%` : '';
-    s+=`<text x="${pumpX}" y="${pumpY+20}" text-anchor="middle"
-         font-size="7.5" font-family="DM Mono,monospace" fill="${hpCol}" opacity=".75">${hpTxt}</text>`;
+    s+=`<text x="${pumpX}" y="${pumpY+24}" text-anchor="middle"
+         font-size="13" font-family="DM Mono,monospace" fill="${hpCol}" opacity=".9">${hpTxt}</text>`;
   }
 
   // ── Source pump symbol on BRINE UT pipe ──
   {
-    const spX = bMid + 50, spY = boY;
-    const pR = 7.5;
+    const spX = bMid + 54, spY = boY;
+    const pR = 9;
     const spVal = nibe.srcPct;
     const spRunning = spVal != null && spVal > 0;
-    const spCol = spRunning ? '#10b981' : '#3d5878';
+    const spCol = spRunning ? '#10b981' : '#6d8db0';
     // Circle
     s+=`<circle cx="${spX}" cy="${spY}" r="${pR}"
          fill="#0a1525" stroke="${spCol}" stroke-width="1.4" opacity=".9"/>`;
@@ -1993,8 +2008,8 @@ function buildSvg(temps, nibe) {
          fill="${spCol}" opacity=".8"/>`;
     // Percentage below
     const spTxt = spVal != null ? `${Math.round(spVal)}%` : '';
-    s+=`<text x="${spX}" y="${spY-14}" text-anchor="middle"
-         font-size="7.5" font-family="DM Mono,monospace" fill="${spCol}" opacity=".75">${spTxt}</text>`;
+    s+=`<text x="${spX}" y="${spY+24}" text-anchor="middle"
+         font-size="13" font-family="DM Mono,monospace" fill="${spCol}" opacity=".9">${spTxt}</text>`;
   }
 
   // Port shadows
@@ -2024,17 +2039,17 @@ function buildSvg(temps, nibe) {
   // Logo
   s+=`<rect x="${vpX}" y="${vpY}" width="${vpW}" height="34" rx="14" fill="rgba(0,0,0,.2)"/>`;
   s+=`<rect x="${vpX}" y="${vpY+20}" width="${vpW}" height="14" fill="rgba(0,0,0,.2)"/>`;
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+21}" text-anchor="middle" font-size="11" font-family="Syne,sans-serif" fill="#bcd4ee" font-weight="700" letter-spacing="2.5">NIBE</text>`;
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+32}" text-anchor="middle" font-size="6.5" font-family="Syne,sans-serif" fill="#4a7090" letter-spacing="2">S1256 · 8kW</text>`;
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+18}" text-anchor="middle" font-size="14" font-family="Syne,sans-serif" fill="#bcd4ee" font-weight="700" letter-spacing="2.5">NIBE</text>`;
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+32}" text-anchor="middle" font-size="11" font-family="Syne,sans-serif" fill="#7fa3c4" letter-spacing=".5">S1256 · 8 kW</text>`;
   // SCOP screen
   s+=`<rect x="${vpX+10}" y="${vpY+42}" width="${vpW-20}" height="76" rx="6" fill="#040c18" stroke="rgba(45,124,246,.16)" stroke-width="1"/>`;
   s+=`<rect x="${vpX+12}" y="${vpY+44}" width="${vpW-24}" height="72" rx="5" fill="#050e1c"/>`;
   // SCOP screen: total large, 24h smaller below
   const scopVal  = nibe.scopDC != null ? kom(r2(nibe.scopDC), 2) : '–';
-  const scop24Val= nibe.scop24 != null ? kom(r2(nibe.scop24), 2) : '';
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+60}" text-anchor="middle" font-size="6.5" font-family="Syne,sans-serif" fill="#2a5a8a" letter-spacing="2">SCOP</text>`;
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+88}" text-anchor="middle" font-size="26" font-family="DM Mono,monospace" fill="#00c9a7" font-weight="500" filter="url(#glow)">${scopVal}</text>`;
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+102}" text-anchor="middle" font-size="7.5" font-family="Syne,sans-serif" fill="#2a5a8a" letter-spacing="1">24t <tspan font-family="DM Mono,monospace" fill="#4a9a8a" font-size="9">${scop24Val}</tspan></text>`;
+  const scop24Val= nibe.scop24 > 0 ? kom(r2(nibe.scop24), 2) : '–';
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+58}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#6f9cc8" letter-spacing="1.5">SCOP</text>`;
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+87}" text-anchor="middle" font-size="31" font-family="DM Mono,monospace" fill="#00c9a7" font-weight="500" filter="url(#glow)">${scopVal}</text>`;
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+108}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#6f9cc8" letter-spacing=".5">24 t <tspan font-family="DM Mono,monospace" fill="#5fc0ab" font-size="15">${scop24Val}</tspan></text>`;
 
   // ── LED BAR ──
   {
@@ -2066,7 +2081,7 @@ function buildSvg(temps, nibe) {
   }
 
   // VP internals panel
-  s+=`<rect x="${vpX+8}" y="${vpY+144}" width="${vpW-16}" height="${vpH-160}" rx="7" fill="rgba(0,0,0,.2)" stroke="rgba(255,255,255,.04)" stroke-width="1"/>`;
+  s+=`<rect x="${vpX+8}" y="${vpY+144}" width="${vpW-16}" height="${vpH-174}" rx="7" fill="rgba(0,0,0,.2)" stroke="rgba(255,255,255,.04)" stroke-width="1"/>`;
   for(let i=0;i<5;i++) s+=`<line x1="${vpX+14}" y1="${vpY+156+i*17}" x2="${vpX+vpW-14}" y2="${vpY+156+i*17}" stroke="rgba(45,124,246,.06)" stroke-width="1"/>`;
 
   // Hz display (now available from Modbus!)
@@ -2083,16 +2098,16 @@ function buildSvg(temps, nibe) {
   const hzCol  = isHeat?'#2dd4bf':isDHW?'#fbbf24':pwr>0.2?'#7dd3fc':'#2e4d6a';
   const kwtCol = isHeat?'#2dd4bf':isDHW?'#fbbf24':pwr>0.2?'#7dd3fc':'#2e4d6a';
   const gmCol  = nibe.gm!=null&&nibe.gm<-200?'#fbbf24':'#5eead4';  // always visible teal
-  s+=`<text id="svgHz" x="${vpX+vpW/2}" y="${vpY+vpH-50}" text-anchor="middle" font-size="10.5" font-family="DM Mono,monospace" fill="${hzCol}" opacity=".9">${hzStr}</text>`;
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+vpH-36}" text-anchor="middle" font-size="11" font-family="DM Mono,monospace" fill="${kwtCol}" opacity=".9">${kwtStr}</text>`;
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+vpH-22}" text-anchor="middle" font-size="10" font-family="DM Mono,monospace" fill="${gmCol}" opacity=".9">${gmStr}</text>`;
-  s+=`<rect id="svgHzHit" x="${vpX+8}" y="${vpY+vpH-56}" width="${vpW-16}" height="16" fill="transparent" style="cursor:pointer"/>`;
+  s+=`<text id="svgHz" x="${vpX+vpW/2}" y="${vpY+vpH-81}" text-anchor="middle" font-size="16" font-family="DM Mono,monospace" fill="${hzCol}" opacity=".9">${hzStr}</text>`;
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+vpH-59}" text-anchor="middle" font-size="16" font-family="DM Mono,monospace" fill="${kwtCol}" opacity=".9">${kwtStr}</text>`;
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+vpH-37}" text-anchor="middle" font-size="16" font-family="DM Mono,monospace" fill="${gmCol}" opacity=".9">${gmStr}</text>`;
 
   // Mode at bottom
   const mStr = isHeat?'VARME':isDHW?'VARMTVANN':pwr>0.2?'DRIFT':nibe.pwr==null?'UKJENT':'STANSET';
   const mCol = isHeat?'#22c55e':isDHW?'#f59e0b':pwr>0.2?'#60a5fa':'#5eead4';  // STANSET = same teal as GM
-  s+=`<text x="${vpX+vpW/2}" y="${vpY+vpH-8}" text-anchor="middle" font-size="8.5" font-family="Syne,sans-serif" fill="${mCol}" font-weight="600" letter-spacing="2" opacity=".95">${mStr}</text>`;
+  s+=`<text x="${vpX+vpW/2}" y="${vpY+vpH-12}" text-anchor="middle" font-size="13" font-family="Syne,sans-serif" fill="${mCol}" font-weight="600" letter-spacing="1" opacity=".95">${mStr}</text>`;
   s+=`<rect x="${vpX}" y="${vpY}" width="${vpW}" height="${vpH}" rx="14" fill="url(#ss)" opacity=".38"/>`;
+  s+=`<rect id="svgHzHit" x="${vpX+8}" y="${vpY+vpH-97}" width="${vpW-16}" height="22" fill="transparent" style="cursor:pointer"/>`;                 // etter glanslaget, ellers tar det trykket
 
   // ── BOREHOLE ──
   s+=`<ellipse cx="${wCX}" cy="${groundY}" rx="50" ry="9" fill="#131f08" opacity=".62"/>`;
@@ -2116,8 +2131,8 @@ function buildSvg(temps, nibe) {
     s+=`<line x1="${bx-1.2}" y1="${flangeTopY+6}" x2="${bx+1.2}" y2="${flangeTopY+6}" stroke="#374151" stroke-width=".8"/>`;
     s+=`<line x1="${bx}" y1="${flangeTopY+4.7}" x2="${bx}" y2="${flangeTopY+7.3}" stroke="#374151" stroke-width=".8"/>`;
   }
-  s+=`<text x="${wCX}" y="${groundY+20}" text-anchor="middle" font-size="8.5" font-family="Syne,sans-serif" fill="#3a8a6a" letter-spacing="1.5" opacity=".85">GEOBRØNN</text>`;
-  s+=`<text x="${wCX}" y="${groundY+31}" text-anchor="middle" font-size="7.5" font-family="Syne,sans-serif" fill="#2a5a4a" opacity=".65">250 m</text>`;
+  s+=`<text x="${wCX}" y="${groundY+23}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#4fb38c" letter-spacing=".6">GEOBRØNN</text>`;
+  s+=`<text x="${wCX}" y="${groundY+39}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#4fb38c" opacity=".85">250 m</text>`;
 
   // ── TANK ──
   s+=`<ellipse cx="${tCX}" cy="${tBot+8}" rx="${tW/2-5}" ry="4" fill="#000" fill-opacity=".22"/>`;
@@ -2229,10 +2244,10 @@ function buildSvg(temps, nibe) {
   if (surplusDeg != null && surplusDeg > 0.3) {
     const by = tTop + eRy*2 + 16;
     const stxt = '+' + kom(surplusDeg, 1) + '°';
-    const sbw = 14 + stxt.length * 6.4;
+    const sbw = 8 + stxt.length * 8.4;
     s+=`<g opacity=".93">`
-      +`<rect x="${(tCX-sbw/2).toFixed(1)}" y="${by-9}" width="${sbw.toFixed(1)}" height="16" rx="8" fill="#7c2d12" fill-opacity=".58" stroke="#fb923c" stroke-width=".75" stroke-opacity=".65"/>`
-      +`<text x="${tCX}" y="${by+3}" text-anchor="middle" font-size="9.5" font-family="DM Mono,monospace" fill="#fdba74" font-weight="500">${stxt}</text>`
+      +`<rect x="${(tCX-sbw/2).toFixed(1)}" y="${by-9}" width="${sbw.toFixed(1)}" height="20" rx="9" fill="#7c2d12" fill-opacity=".58" stroke="#fb923c" stroke-width=".75" stroke-opacity=".65"/>`
+      +`<text x="${tCX}" y="${by+6}" text-anchor="middle" font-size="14" font-family="DM Mono,monospace" fill="#fdba74" font-weight="500">${stxt}</text>`
       +`</g>`;
   }
 
@@ -2245,33 +2260,34 @@ function buildSvg(temps, nibe) {
     s+=`<line x1="${dotX}" y1="${sy}" x2="${lblX+28}" y2="${sy}" stroke="${col}" stroke-width="1.1" stroke-dasharray="3,2.5" opacity=".7"/>`;
     s+=`<circle cx="${dotX}" cy="${sy}" r="4" fill="${col}" stroke="#07101e" stroke-width="1.2"/>`;
     s+=`<circle cx="${dotX}" cy="${sy}" r="1.8" fill="#fff" fill-opacity=".36"/>`;
-    s+=`<text x="${lblX+26}" y="${sy+4+tNudge}" text-anchor="end" font-size="10.5" font-family="DM Mono,monospace" fill="${col}" font-weight="400">${t!=null?kom(t, 1)+'°':'–'}</text>`;
-    s+=`<rect id="svgTankHit${i}" x="1" y="${sy-9}" width="${dotX-1}" height="18" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+    s+=`<text x="${lblX+25}" y="${sy+5.5+tNudge}" text-anchor="end" font-size="${V}" font-family="DM Mono,monospace" fill="${col}" font-weight="400">${t!=null?kom(t, 1)+'°':'–'}</text>`;
+    s+=`<rect id="svgTankHit${i}" x="1" y="${sy-16}" width="${dotX-1}" height="32" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
   });
-  s+=`<text x="${tCX}" y="${tTop-15}" text-anchor="middle" font-size="8" font-family="Syne,sans-serif" fill="#3a6a90" letter-spacing="2" opacity=".8">AKKUMULATORTANK</text>`;
-  s+=`<text x="${tCX}" y="${tTop-5}" text-anchor="middle" font-size="7.5" font-family="Syne,sans-serif" fill="#2a5070" opacity=".6">500 L</text>`;
+  s+=`<text x="${tCX}" y="${tTop-20}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#7fa3c4" letter-spacing=".6">AKKUMULATORTANK</text>`;
+  s+=`<text x="${tCX}" y="${tTop-6}" text-anchor="middle" font-size="${NV}" font-family="Syne,sans-serif" fill="#7fa3c4" opacity=".85">500 L</text>`;
 
   // ── Trefffelt for trend-tooltips på hovedillustrasjonen (øverst = mottar long-press) ──
-  s+=`<rect id="svgBrineOtHit" x="${bMid-28}" y="${boY-23}" width="56" height="15" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgBrineInHit" x="${bMid-28}" y="${biY+9}"  width="56" height="15" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgVarmTurHit" x="${pmid-28}" y="${hotY-22}" width="56" height="14" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgCalcHit"    x="${pmid+4}"  y="${hotY-33}" width="44" height="13" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgKaldRetHit" x="${pmid-28}" y="${coldY+8}" width="56" height="14" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgScopHit"    x="${vpX+vpW/2-28}" y="${vpY+68}"     width="56" height="26" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgKwtHit"     x="${vpX+vpW/2-28}" y="${vpY+vpH-46}" width="56" height="13" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgGmHit"      x="${vpX+vpW/2-28}" y="${vpY+vpH-32}" width="56" height="13" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgBrineOtHit" x="${bMid-42}" y="${boY-46}" width="78" height="38" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgBrineInHit" x="${bMid-42}" y="${biY+9}" width="84" height="36" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgVarmTurHit" x="${pmid-42}" y="${hotY-46}" width="84" height="36" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgCalcHit" x="${pmid-50}" y="${hotY+10}" width="60" height="20" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgKaldRetHit" x="${pmid-42}" y="${coldY+9}" width="84" height="36" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgScopHit" x="${vpX+14}" y="${vpY+46}" width="${vpW-28}" height="44" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgKwtHit" x="${vpX+8}" y="${vpY+vpH-75}" width="${vpW-16}" height="22" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgGmHit" x="${vpX+8}" y="${vpY+vpH-53}" width="${vpW-16}" height="22" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
   // v44: alle verdier i illustrasjonen har trend – pumpene, 24t-COP, LED-raden, modus og tankoverskuddet
-  s+=`<rect id="svgGp1Hit"     x="${pmid+39-14}" y="${hotY-9}"  width="28" height="32" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgGp2Hit"     x="${bMid+50-14}" y="${boY-23}"  width="28" height="32" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgScop24Hit"  x="${vpX+vpW/2-34}" y="${vpY+94}"  width="68" height="12" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgGp1Hit" x="${pmid+34-18}" y="${hotY-10}" width="36" height="38" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgGp2Hit" x="${bMid+54-17}" y="${boY-10}" width="34" height="38" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgScop24Hit" x="${vpX+14}" y="${vpY+92}" width="${vpW-28}" height="24" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
   s+=`<rect id="svgLedHit"     x="${vpX+8}" y="${vpY+121}" width="${vpW-16}" height="18" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
-  s+=`<rect id="svgModusHit"   x="${vpX+8}" y="${vpY+vpH-17}" width="${vpW-16}" height="14" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+  s+=`<rect id="svgModusHit" x="${vpX+8}" y="${vpY+vpH-30}" width="${vpW-16}" height="26" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
   if (surplusDeg != null && surplusDeg > 0.3) {
-    const sbw = 14 + ('+' + surplusDeg.toFixed(1) + '°').length * 6.4, by = tTop + eRy*2 + 16;
-    s+=`<rect id="svgOverskuddHit" x="${(tCX-sbw/2).toFixed(1)}" y="${by-9}" width="${sbw.toFixed(1)}" height="16" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
+    const sbw = 8 + ('+' + surplusDeg.toFixed(1) + '°').length * 8.4, by = tTop + eRy*2 + 16;
+    s+=`<rect id="svgOverskuddHit" x="${(tCX-sbw/2).toFixed(1)}" y="${by-9}" width="${sbw.toFixed(1)}" height="20" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
   }
 
   document.getElementById('svg').innerHTML = s;
+  animFortsett('svg');
 
   // Bind Hz tooltip
   const hzHit = document.getElementById('svgHzHit');
@@ -2316,8 +2332,8 @@ function renderPanels(temps, nibe) {
   });
 
   // Tank metrics
-  const vld=temps.filter(t=>t!=null);
-  const snitt=vld.length?r1(vld.reduce((a,b)=>a+b,0)/vld.length):null;
+  const vld=temps.filter(t=>t!=null);                  // mangler én føler, blir snitt og energi feil: da vises «–»
+  const snitt=vld.length===temps.length?r1(vld.reduce((a,b)=>a+b,0)/vld.length):null;
   const dtb=(temps[0]!=null&&temps[4]!=null)?r1(temps[0]-temps[4]):null;
   const energi=snitt!=null?r1(Math.max(0,KWH*(snitt-REF))):null;
   const fmt=(v,u)=>v!=null?`${v}<span class="mu">\u202F${u}</span>`:'–';
@@ -2383,6 +2399,7 @@ function renderPanels(temps, nibe) {
   document.getElementById('vPTerm').innerHTML = pTermNow!=null
     ?`${kom(pTermNow, 1)}<span class="mu"> kWt</span>`:'–';
 
+    document.getElementById('vCapGr').style.left = CPR_KW_MAX/TOT_KW_MAX*100 + '%';
   // ── Kapasitetslinje ──
   // Andel av samlet ytelse (8,5 kW kompressor + 6,5 kW spisslast).
   // Bruker SAMME målte termiske effekt som flisen over, så tallene
@@ -2465,8 +2482,7 @@ function render(temps, nibe, isLive) {
    • Berederen i S1256-8 EM rommer 178 liter.
    • Sertifisert tappevolum 40 °C (V40, EN16147) ved full lading:
      235 / 250 / 275 l i komfort Lite / Middels / Stor.
-   • BT7 sitter i toppen, BT6 i midten av berederen; (NIBE-)BT5 er
-     en valgfri giver MELLOM BT6 og BT7.
+   • BT7 sitter i toppen, BT5 i midten og BT6 nederst i berederen.
 
    Modell: tanken deles i fire like sjikt. Ved tapping presses varmt
    vann ut i toppen mens kaldt fyller på i bunnen — et sjikt under
@@ -2481,16 +2497,13 @@ const T_COLD     = 10;    // kaldtvann inn (EN16147-referanse)
 const T_SHOWER   = 40;    // ferdig blandet dusjtemperatur
 const T_BRUK     = 35;    // brukbart vann til dusj (energien over dette vises)
 const FLOW_LPM   = 10.2;  // kalibrert mot NIBE-appen (234 l → 23 min ved 48/51/53 °C)
-const EXTRA_POS  = 'mid'; // myUplink 10894 = «Hot water start (BT5)» — sitter MELLOM BT6 og BT7
-                          // alternativ: 'bottom' hvis du senere får egen giver i bunnen
+const EXTRA_POS  = 'mid'; // «Hot water start (BT5)» sitter mellom BT6 og BT7
 
 // Temperaturen i fire like store sjikt, fra toppen: BT7, midten, BT6 og bunnen
 function dhwSjikt({ bt7, bt5, bt6 }) {
   const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
   bt7 = num(bt7); bt5 = num(bt5); bt6 = num(bt6);
-  if (bt7 === null && bt6 === null) return null;
-  if (bt7 === null) bt7 = bt6;
-  if (bt6 === null) bt6 = bt7;
+  if (bt7 === null || bt6 === null) return null;       // uten topp eller bunn blir energi og dusjtid gjetning
 
   const tMid = (EXTRA_POS === 'mid' && bt5 !== null) ? bt5 : (bt7 + bt6) / 2;
   const tBot = (EXTRA_POS === 'bottom' && bt5 !== null)
@@ -2520,11 +2533,11 @@ function dhwEnergi(bt) {
 // ═══════════════════════════════════════════
 function buildDHW(nibe) {
   const bt7 = nibe.bt7;     // topp (BT7)
-  const bt6 = nibe.bt6;     // oppvarming/midt (BT6)
+  const bt6 = nibe.bt6;     // nederst (BT6)
   const bt5 = nibe.bt5;     // bunn/start (BT5 via nibe_kjerne)
 
   const temps = [bt7, bt6, bt5].filter(v => v != null);
-  const snitt = temps.length ? r1(temps.reduce((a,b)=>a+b,0)/temps.length) : null;
+  const snitt = bt7 != null && bt6 != null ? r1(temps.reduce((a,b)=>a+b,0)/temps.length) : null;
   const dt    = (bt7 != null && bt6 != null) ? r1(bt7 - bt6) : null;
 
   const kwh   = dhwEnergi({bt7, bt6, bt5});             // null = ikke målt
@@ -2654,8 +2667,8 @@ function buildDHW(nibe) {
   // ── Sensor dots + labels on left ──
   const sensors = [
     {pct:100, y:tY+tH*0.10,  val:bt7,   name:'BT7 Topp',  hk:'bt7', tip:'Tappevann topp'},
-    {pct:50,  y:tY+tH*0.50,  val:bt5,   name:'BT6 Oppv.', hk:'bt5', tip:'Tappevann midt'},
-    {pct:0,   y:tY+tH*0.88,  val:bt6,   name:'BT5 Bunn',  hk:'bt6', tip:'Tappevann bunn'},
+    {pct:50,  y:tY+tH*0.50,  val:bt5,   name:'BT5 Midt',  hk:'bt5', tip:'Tappevann midt'},
+    {pct:0,   y:tY+tH*0.88,  val:bt6,   name:'BT6 Bunn',  hk:'bt6', tip:'Tappevann bunn'},
   ];
   const dotX = tX - tW/2 - 3;
   const lblX = 10;
@@ -2726,6 +2739,7 @@ function buildDHW(nibe) {
   s+=`<rect id="dhwCardDt"    x="${rX}" y="${y4}" width="${rW}" height="${cardH}" rx="8" fill="transparent" pointer-events="all" style="cursor:pointer"/>`;
 
   document.getElementById('svgDHW').innerHTML = s;
+  animFortsett('svgDHW');
   sensors.forEach((sen,i) => {
     if (sen.val == null) return;
     const g = document.getElementById('dhwSen'+i);
@@ -2787,12 +2801,10 @@ function buildVPInternal(nibe) {
   el('vpiBT14').textContent = nibe.disch != null ? fmt(nibe.disch) + ' °C' : '';
   el('vpiBT17').textContent = nibe.bt17 != null ? 'BT17 ' + fmt(nibe.bt17) + ' °C' : '';   // namnet: sjå BT84 (v43)
 
-  if (nibe.brineIn != null && nibe.brineOt != null) {
-    el('vpiBrineDT').textContent = 'ΔT ' + fmt(nibe.brineIn - nibe.brineOt) + ' K';
-  }
+  el('vpiBrineDT').textContent = nibe.brineIn != null && nibe.brineOt != null ? 'ΔT ' + fmt(nibe.brineIn - nibe.brineOt) + ' K' : 'ΔT –';
 
   // Compressor
-  el('vpiComp').textContent = running ? 'On' : 'Off';
+  el('vpiComp').textContent = nibe.hz == null ? '–' : running ? 'On' : 'Off';
   el('vpiHz').textContent   = running ? hz.toFixed(0) + ' Hz' : '';
 
   // Elpatron (internt eltilskudd, register 1027) – viste fast «0,00 kW» før v44
@@ -3002,7 +3014,7 @@ function buildSCOPChart(maalt){
     return tks;
   }
   const tks=niceTicks(vRaw0,vRaw1);
-  const v0=tks[0]-0.003,v1=tks[tks.length-1]+0.003;
+  const v0=Math.min(tks[0],vRaw0)-0.003,v1=Math.max(tks[tks.length-1],vRaw1)+0.003;
   const px=t=>PL+(t-tMin)/(tMax-tMin)*pW;
   const py=v=>PT+(1-(v-v0)/(v1-v0))*pH;
   // SVG paths
@@ -3022,7 +3034,7 @@ function buildSCOPChart(maalt){
     while(mid.getTime()<=tMax+3600000){
       const x=px(mid.getTime());
       if(x>=PL+8 && x<=W-PR-8)
-        cand.push({x, d: longSpan ? `${mid.getDate()}.${mid.getMonth()+1}`
+        cand.push({x, d: longSpan ? `${mid.getDate()}.${mid.getMonth()+1}${spanDays > 366 ? '.' + String(mid.getFullYear()).slice(2) : ''}`
                                   : String(mid.getDate())});
       mid.setDate(mid.getDate()+1);
     }
@@ -3131,7 +3143,7 @@ function dtTimer(L, nu){
   const ut = [];
   for (const [h, r] of trLoggTimer(L, nu)) {
     if (r.del) continue;                                          // timen som pågår
-    if (!(r.varme >= DT_VARME) || r.vv > 0 || r._m < 45) continue;
+    if (!(r.varme >= DT_VARME) || r.vv > 0 || !(r._m >= 45)) continue;
     if (!Number.isFinite(r.supply) || !Number.isFinite(r.t0)) continue;
     ut.push([h, r.supply, r.t0]);
   }
@@ -3202,7 +3214,7 @@ function buildDt(){
   const ma = dtGlidende(timer, h0, h1, v.vindu);
   const melding = t => { el.innerHTML = `<div class="wp-st" style="padding:18px 0">${t}</div>`; vEl.innerHTML = '–'; lesEl.textContent = ''; };
   if (!dtLogg) return melding(dtErr || 'Venter på timesverdiene');
-  if (!iPer.length || !ma.length) return melding(`Ingen timer i ren varmedrift siste ${v.dager === 1 ? 'døgn' : v.dager + ' døgn'}`);
+  if (!iPer.length || !ma.length) return melding(dtErr || (dtHentet ? `Ingen timer i ren varmedrift siste ${v.dager === 1 ? 'døgn' : v.dager + ' døgn'}` : 'Venter på timesverdiene'));
 
   // Snitt over perioden
   const sn = a => a.reduce((x, y) => x + y, 0) / a.length;
@@ -3372,7 +3384,7 @@ function vhRens(p){
   }
   return { dager, siste: tall(p.siste, 1e6), delt: tall(p.delt, 1e6), t: tall(p.t, 1e14) };
 }
-const vhSett = (live, arkiv) => { const l = vhRens(live), a = vhRens(arkiv); return l && a && a.siste ? { live: l, arkiv: a } : null; };
+const vhSett = (live, arkiv) => { const l = vhRens(live), a = vhRens(arkiv); return l && a && a.siste && Object.keys(a.dager).length ? { live: l, arkiv: a } : null; };
 try { const c = JSON.parse(localStorage.getItem('vhValg') || '[]'); if (VH_TYPE.some(x => x.k === c[0])) vhType = c[0]; if (VH_VALG.some(x => x.k === c[1])) vhValg = c[1]; } catch (_) {}
 try { const c = JSON.parse(localStorage.getItem('vhCache') || 'null'); vhData = c && vhSett(c.live, c.arkiv); } catch (_) {}
 
@@ -3562,18 +3574,21 @@ let nlNyT = 0, okT = 0, _feil = false;                 // når nye verdier kom f
 let _neste = null, _nesteSjekk = false, _henter = false;
 // v67: tilkoblingen som er i bruk. Feltene leses bare ved oppstart og når «Koble til» trykkes, så en halvskrevet nøkkel aldri brukes
 let _tilk = null, _kobler = false, _nyTilk = false, _demo = false;
-let _tilkFor = null, _tilkNr = 0, _nesteStille = false;   // forrige tilkobling mens en ny prøves · teller som øker når nøkkelen glemmes
+let _tilkOk = null, _tilkFor = null, _tilkNr = 0, _nesteStille = false;   // siste som virket · den samme mens en ny prøves · teller som øker når nøkkelen glemmes
 const FEIL_VENT = [2000, 15000, 30000, 60000];            // ventetid etter 1., 2., 3. og senere feil på rad
 // Usynlige tegn og mellomrom følger ofte med når nøkkelen limes inn på mobil
 const tilkFelt = () => { const les = id => document.getElementById(id).value.replace(/[^\x21-\x7e]/g, ''); return { hid: les('hid'), key: les('hkey') }; };
 const tilkNaa = () => _tilk || tilkFelt();
+// Alle variablene hentes på nytt i neste runde
+function hentAltNaa(){ brineLast = trtLast = kjoleLast = soneLast = helseLast = dtLast = vhLast = eaLast = 0; }
 function nyTilkobling(){                                  // alt som er hentet med en annen tilkobling, hentes på nytt
   devListeT = 0; varIder = null; varListe = null; trInsNekt = 0;
+  hentAltNaa();
   for (const k in trIns) delete trIns[k];
 }
 // Sletter nøkkelen fra enheten. Målingene i mellomlageret er bare tall og blir liggende
 async function glemNokkel(){
-  _tilkNr++; _tilk = _tilkFor = null; clearTimeout(_neste); _neste = null;
+  _tilkNr++; _tilk = _tilkOk = _tilkFor = null; nlNyT = 0; _feil = false; clearTimeout(_neste); _neste = null;
   for (const k of ['hid', 'hkey']) { try { localStorage.removeItem(k); } catch (_) {} document.getElementById(k).value = ''; }
   const borte = await Promise.race([cfgDbSkriv(null), new Promise(f => setTimeout(f, 3000, false))]);
   _cfgLagret = { ls: false, db: false };
@@ -3612,6 +3627,13 @@ function tregIder(){
   for (const n of TREG_NAVN) { const d = alle.find(x => x.name === n); if (d && !ider.includes(d.id)) ider.push(d.id); }
   if (trRom && trRom.id && !Object.values(NIBE_ID).includes(trRom.id) && !ider.includes(trRom.id)) ider.push(trRom.id);
   return ider;
+}
+// Feil i klartekst. Nettleserens egne tekster er på engelsk
+function feilTekst(e){
+  if (e.name === 'TimeoutError') return 'Homey svarte ikke innen 30 sekunder';
+  if (e instanceof SyntaxError) return 'Homey svarte med noe uventet';
+  if (e instanceof TypeError) return 'får ikke kontakt med Homey';
+  return e.message;
 }
 async function hentEnheter(base, key, bareRaske){
   const H = {headers:{'Authorization':'Bearer '+key}};
@@ -3714,11 +3736,13 @@ function planlegg(ms, sjekk){
   _nesteSjekk = !!sjekk;
   _neste = setTimeout(() => { _neste = null; if (!document.hidden) doFetch(); }, Math.min(60000, Math.max(250, ms)));                 // aldri mer enn ett minutt, uansett hva takten sier
 }
+const klokkeFmt = new Intl.DateTimeFormat('nb-NO', {hour:'2-digit', minute:'2-digit', second:'2-digit'});   // lages én gang, det er dyrt
 // «Live · 22:41:07 · 3 s»: når nye verdier kom fra Nibe Live, og hvor lenge siden
 function visStatus(){
-  if (_feil || !nlNyT) return;
+  if (_feil || !okT || !_tilk) return;
+  if (!nlNyT) return setStatus('Ingen verdier fra Nibe Live', 'gammel');
   const naa = Date.now(), s = Math.max(0, Math.floor((naa - nlNyT) / 1000));
-  const kl = new Date(nlNyT).toLocaleTimeString('nb-NO', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  const kl = klokkeFmt.format(nlNyT);
   setStatus((naa - nlNyT > STILLE_MS ? 'Sist kl. ' : 'Live · ') + kl + ' · ' + (s < 120 ? s + ' s' : helseTid(s * 1000)), naa - nlNyT > STILLE_MS ? 'gammel' : 'live');
 }
 function visFersk(){                                  // også rett etter vekking, så gamle tall ikke ser ferske ut
@@ -3745,10 +3769,11 @@ async function doFetch(ny) {                         // ny: «Koble til» eller 
       else if(!document.hidden) planlegg(RASK_MS);
       return;
     }
-    _tilkFor=_tilk; _tilk=k; _kobler=true;
+    _tilkFor=_tilkOk; _tilk=k; _kobler=true;
     nyTilkobling();
   }
   const {hid,key}=tilkNaa(), tilkNr=_tilkNr;
+  if(!_tilk&&hid&&key) _tilk={hid,key};                                      // fra oppstart: ikke les feltene igjen
   if(_nesteStille) _nesteStille=false; else errEl.style.display='none';      // meldingen om en avvist nøkkel får stå én runde
   if(!hid||!key){
     errEl.style.display='block';
@@ -3764,15 +3789,18 @@ async function doFetch(ny) {                         // ny: «Koble til» eller 
   _demo=false;
   try {
     const ts = Date.now();
+    if (ts < okT - 60000) { devListeT = tregT = 0; hentAltNaa(); }                   // mobilklokka er stilt tilbake
     await hentEnheter(base, key, sjekk);
     if(tilkNr!==_tilkNr) return;                                            // nøkkelen ble glemt mens svaret var på vei
-    _tilk={hid,key}; _tilkFor=null; savCfg(hid,key);                                       // v62: tilkoblingen virker – nå lagres feltene
+    // v62: tilkoblingen virker – nå lagres feltene. Bare når den er ny, ellers skriver en annen åpen fane tilbake en glemt nøkkel
+    if(!_tilkOk||_tilkOk.hid!==hid||_tilkOk.key!==key||!(_cfgLagret.ls||_cfgLagret.db)) savCfg(hid,key);
+    _tilk=_tilkOk={hid,key}; _tilkFor=null;
     const devs=[...devCache.values()];
 
     // Helper: get value from any capability
     const gv=(devName, capKey)=>{
       const d=devs.find(x=>x.name===devName);
-      if(!d) return null;
+      if(!d||d.available===false) return null;
       const c=d.capabilitiesObj?.[capKey];
       return(c&&c.value!=null&&c.value!==undefined)?c.value:null;
     };
@@ -3833,12 +3861,18 @@ async function doFetch(ny) {                         // ny: «Koble til» eller 
       bt17   : nlN(NL.bt17),
     };
 
+    // En frakoblet føler gir −3276,8: umulige verdier vises som «–» og går ikke inn i regnestykkene
+    const mulig=(v,o)=>v==null||!o||(v>=o[0]&&v<=o[1])?v:null;
+    temps.forEach((v,i)=>{ temps[i]=mulig(v,TR_OMR.t100); });
+    for(const k of Object.keys(nibe)) if(typeof nibe[k]==='number') nibe[k]=mulig(nibe[k],TR_OMR[k==='outAvg37'?'out37':k]);
+
     const Lny = nyeNL(), naa = Date.now();
     // Etter oppstart og etter et opphold kan verdiene være gamle (Nibe Live står): da gjelder tidspunktet Homey stemplet dem med
     if (Lny) nlNyT = naa - okT > 2 * STILLE_MS && naa - Lny > 2 * STILLE_MS ? Lny : naa;
     const t = takt.etter(ts, Lny, naa);
     okT = naa; _failCount = 0; _feil = false;
-    if(Lny||!sjekk) render(temps, nibe, true);
+    if(Lny||!sjekk) try { render(temps, nibe, true); }
+      catch(e){ console.warn('Visning', e); errEl.style.display='block'; errEl.textContent='Feil i visningen: '+e.message; }
     if(!sjekk){
       fetchBrine(base, key).catch(()=>{});
       fetchTrt(base, key).catch(()=>{});
@@ -3859,9 +3893,9 @@ async function doFetch(ny) {                         // ny: «Koble til» eller 
 
   } catch(e) {
     if(tilkNr!==_tilkNr) return;
-    if(_tilkFor&&(e.status===401||e.status===403)){                         // den nye nøkkelen ble avvist: fortsett med den som virket
+    if(_tilkFor){                                                           // den nye tilkoblingen virket ikke: fortsett med den som virket
       _tilk=_tilkFor; _tilkFor=null; _kobler=false; nyTilkobling();
-      errEl.style.display='block'; errEl.textContent='Homey godtok ikke den nye nøkkelen ('+e.message+'). Appen bruker fortsatt den forrige.';
+      errEl.style.display='block'; errEl.textContent=(e.status===401||e.status===403?'Homey godtok ikke den nye nøkkelen (':'Fikk ikke kontakt med den nye tilkoblingen (')+feilTekst(e)+'). Appen bruker fortsatt den forrige.';
       cfgSkuff(true); _nesteStille=true; planlegg(RASK_MS); return;
     }
     _feil=true;
@@ -3869,7 +3903,7 @@ async function doFetch(ny) {                         // ny: «Koble til» eller 
     errEl.style.display='block';
     errEl.textContent='';
     const _b=document.createElement('strong');_b.textContent='Feil: ';
-    errEl.appendChild(_b);errEl.appendChild(document.createTextNode(e.name==='TimeoutError'?'Homey svarte ikke innen 30 sekunder. Prøver igjen.':e instanceof TypeError?'Får ikke kontakt med Homey ('+e.message+'). Prøver igjen.':e.message));
+    errEl.appendChild(_b);errEl.appendChild(document.createTextNode(e.status?feilTekst(e):feilTekst(e).replace(/^f/,'F')+'. Prøver igjen.'));
     if(!document.hidden) planlegg(FEIL_VENT[Math.min(_failCount,FEIL_VENT.length-1)]);
     _failCount++;
   } finally {
@@ -3901,9 +3935,9 @@ for (const [id, f] of [['vht', () => tVh()], ['ext', tEx], ['cft', tCfg], ['cfc'
 // Synlig igjen: henter med en gang, og takten fortsetter derfra.
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){clearTimeout(_neste);_neste=null;_nesteSjekk=false;}
-  else { visFersk(); doFetch(); }
+  else { _failCount=0; visFersk(); doFetch(); }
 },{passive:true});
-window.addEventListener('online',()=>{if(!document.hidden)doFetch();},{passive:true});
+window.addEventListener('online',()=>{_failCount=0;if(!document.hidden)doFetch();},{passive:true});
 window.addEventListener('pagehide',()=>savH(),{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)savH();},{passive:true});
 
@@ -3946,9 +3980,9 @@ function brineRb(){
 // uttak er fordamperens (med rørvarmen), så ṁcp = q·L/ΔT eksakt, og
 // rørvarmen trekkes fra før motstandsleddene. Uten ΔT (uker før v1.6)
 // brukes at Auto holder ΔT ≈ 4,1 K.
-function brineVeggKorr(q, dT, tf){
+function brineVeggKorr(q, dT, tf, RB){                  // RB: brineRb(), hentet én gang av kalleren (den går gjennom alle målepunktene)
   if (Number.isFinite(dT)) dT += giverO();               // givarkorreksjon (v39)
-  const RB = brineRb(), L = WELL.L, qbh = q - WELL.pipeW / L;
+  const L = WELL.L, qbh = q - WELL.pipeW / L;
   const mcp = q * L / (dT >= 1 ? dT : WELL.dTauto);
   // v62: med væskens middeltemperatur (tf) tas også den ekstra motstanden i kald brønn med
   return qbh * (wellRv(RB.k, mcp) + wellKaldFraVaeske(RB.k, tf, qbh, mcp));
@@ -3985,7 +4019,9 @@ async function hentVarer(base, key, navn, tving){
     }
   }
   const liste = Object.values(await hentVarListe(base, key));
-  varIder = Object.fromEntries(liste.filter(v => v && v.name && v.id).map(v => [v.name, v.id])); varIderT = Date.now();
+  const ider = Object.fromEntries(liste.filter(v => v && v.name && v.id).map(v => [v.name, v.id]));
+  varIder = Object.keys(ider).length ? ider : null; varIderT = Date.now();              // en tom liste er en feil hos Homey: spør på nytt neste gang
+  if (!varIder) varListe = null;
   return navn.map(n => liste.find(v => v && v.name === n)).filter(Boolean);
 }
 async function hentVarListe(base, key){
@@ -4135,7 +4171,7 @@ function buildSone(){
   const nu = Date.now(), T = soneVis('romT', nu), RH = soneVis('romRH', nu), SP = soneVis('sp', nu), T2 = soneVis('romT2', nu);
   const ned = x => x && x.gammel ? ' style="opacity:.5"' : '';
   // Snittet regnes i tideler (som pumpa viser følerne), avrundet opp på 0,05
-  const snitt = T && T2 ? Math.round((Math.round(T.v * 10) + Math.round(T2.v * 10)) / 2) / 10 : null;
+  const snitt = T && T2 ? tempsone(T.v, T2.v) : null;
   const snittGml = snitt != null && (T.gammel || T2.gammel);
   const navn1 = (soneData && soneData.navn && typeof soneData.navn.romT === 'string' && soneData.navn.romT.trim()) ? soneData.navn.romT.trim().slice(0, 24) : 'Stue';
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -4169,7 +4205,7 @@ const STATUS_VAR = 'nibe_status', HELSE_EVERY = 60000, HELSE_GAMMEL = 5 * 60000;
 const HELSE_KILDE = { rest: 'Pumpens REST-API', nibeLive: 'Nibe Live', tank: 'Tanken',
                       cop: 'COP-historikken', trend: 'Timesverdiene', bronn: 'Brønnmålingene (Brine)',
                       dogn: 'Døgnarkivet (nibe_dogn)', varighet: 'Driftstiden (nibe_varighet)', garasje: 'Garasjevarselet (garasje_varsel)' };
-let helseData = null, helseFeil = null, helseLast = 0;
+let helseData = null, helseFeil = null, helseLast = 0, helseHentet = 0;
 async function fetchHelse(base, key){
   if (Date.now() - helseLast < HELSE_EVERY) return;
   helseLast = Date.now();
@@ -4179,11 +4215,12 @@ async function fetchHelse(base, key){
     else {
       const p = JSON.parse(v.value);
       if (!p || p.v !== 1) throw new SyntaxError('ukjent format');
-      helseData = p; helseFeil = null;
+      helseData = p; helseFeil = null; helseHentet = Date.now();
     }
   } catch (e) {                                       // nettfeil vises allerede øverst; prøv igjen neste runde
     if (e.status === 401 || e.status === 403) helseFeil = 'API-nøkkelen mangler tilgangen «Vis variabler», så varsler og historikk vises ikke';
     else if (e instanceof SyntaxError) helseFeil = 'Kunne ikke lese «' + STATUS_VAR + '» fra Homey';
+    else if (!_feil && Date.now() - helseHentet > HELSE_GAMMEL) helseFeil = 'Fikk ikke hentet varslene fra Homey (' + feilTekst(e) + '). Prøver igjen';
   }
   visHelse();
 }
@@ -4218,8 +4255,8 @@ function helseProblemer(nu){
       const i = alarmInfo(d.alarm.tekst, (d.varsler || []).includes('alarm') ? Infinity : 0);          // nibe_kjerne melder «alarm» når koden har vart lenger enn grensen
       ut.push([i.nivaa ? 'alarm' : 'info', `${ALARM_NIVAA[i.nivaa]}: ${i.hva}${i.kode ? ' (kode ' + i.kode + ')' : ''}. ${i.raad}`]);
     }
-    if (Number.isFinite(d.t) && nu - d.t > HELSE_GAMMEL)
-      ut.push(['feil', 'nibe_kjerne har ikke rapportert på ' + helseTid(nu - d.t) + ' – sjekk flowen «Kjør nibe_kjerne pr. 1 min»']);
+    if (Number.isFinite(d.t) && helseHentet - d.t > HELSE_GAMMEL)
+      ut.push(['feil', 'nibe_kjerne har ikke rapportert på ' + helseTid(helseHentet - d.t) + ' – sjekk flowen «Kjør nibe_kjerne pr. 1 min»']);
     else for (const n of (Array.isArray(d.varsler) ? d.varsler : [])) {
       const i = String(n).indexOf('_'), type = String(n).slice(0, i), navn = String(n).slice(i + 1);
       if (type === 'kilde') {
@@ -4238,13 +4275,13 @@ function helseProblemer(nu){
       }
     }
   }
-  if (d && d.push && Number.isFinite(d.push.fra) && nu - d.t <= HELSE_GAMMEL)
+  if (d && d.push && Number.isFinite(d.push.fra) && helseHentet - d.t <= HELSE_GAMMEL)
     ut.push(['feil', 'Varsler kommer ikke fram til telefonen, siden ' + helseTid(Math.max(0, nu - d.push.fra)) + '. Sjekk at Homey-appen er innlogget og har lov til å varsle']);
-  if (eaSpurt && eaDogn && Math.floor(nu / EA_D) - eaDogn.siste > 2)
+  if (eaSpurt && eaDogn && Math.floor(eaSpurt / EA_D) - eaDogn.siste > 2)
     ut.push(['feil', eaFeil ? 'Fikk ikke hentet døgnarkivet, så energianalysen viser tall til og med ' + eaDatoA(eaDogn.siste)
                             : 'Døgnarkivet er ikke oppdatert siden ' + eaDatoA(eaDogn.siste) + ' – sjekk flowen som kjører nibe_dogn']);
-  if (trtHentet && trtData && Number.isFinite(trtData.lastTick) && nu - trtData.lastTick > 30 * 60000)
-    ut.push(['feil', 'Brønnens egenskaper (nibe_bronn) har ikke lagret på ' + helseTid(nu - trtData.lastTick) + ' – sjekk flowen «Kjør nibe_bronn pr. 1 min»']);
+  if (trtHentet && trtData && Number.isFinite(trtData.lastTick) && trtHentet - trtData.lastTick > 30 * 60000)
+    ut.push(['feil', 'Brønnens egenskaper (nibe_bronn) har ikke lagret på ' + helseTid(trtHentet - trtData.lastTick) + ' – sjekk flowen «Kjør nibe_bronn pr. 1 min»']);
   return ut;
 }
 function visHelse(){
@@ -4261,7 +4298,16 @@ function visHelse(){
   const dot = document.getElementById('helseDot');
   if (dot) dot.style.background = pr.some(x => x[0] === 'alarm') ? 'var(--red)' : pr.every(x => x[0] === 'info') ? 'var(--geo)' : '#f59e0b';
   p.style.display = pr.length ? '' : 'none';
+  // Linja øverst: det alvorligste først. Kjente og ufarlige koder ('info') står bare i panelet
+  const linje = document.getElementById('varselLinje'), vis = [...pr.filter(x => x[0] === 'alarm'), ...pr.filter(x => x[0] === 'feil')];
+  linje.style.display = vis.length ? 'block' : 'none';
+  linje.className = 'hdr-v' + (vis.length && vis[0][0] === 'alarm' ? ' alarm' : '');
+  linje.textContent = vis.length ? (vis[0][0] === 'alarm' ? '🔔 ' : '⚠️ ') + (vis.length > 1 ? vis.length + ' varsler · ' : '') + vis[0][1] : '';
 }
+document.getElementById('varselLinje').addEventListener('click', () => {
+  const rolig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById('helsePanel').scrollIntoView({ behavior: rolig ? 'auto' : 'smooth', block: 'start' });
+});
 
 async function fetchSone(base, key){
   if (Date.now() - soneLast < SONE_EVERY) return;
@@ -4317,7 +4363,7 @@ function brineSVG(d, err){
   const note = t => `<p style="font-size:10px;color:rgba(255,255,255,.34);font-family:'DM Mono',monospace;text-align:center;padding:14px 10px 6px;line-height:1.55">${t}</p>`;
   const DAY = 86400000;
   const RB = brineRb();
-  const wallOf = c => (c[0] + c[1]) / 2 + brineVeggKorr(c[2], c[0] - c[1], (c[0] + c[1]) / 2);
+  const wallOf = c => (c[0] + c[1]) / 2 + brineVeggKorr(c[2], c[0] - c[1], (c[0] + c[1]) / 2, RB);
   // Uker fra v1.4 har median uttak (w[6]) og kan korrigeres til målt Rb.
   // Eldre uker (90-min-referanse, uten w[6]) utelates – de ville gitt et sprang.
   const weeks = (d && Array.isArray(d.weeks)) ? d.weeks.filter(w => Array.isArray(w) && isFinite(w[2]) && isFinite(w[6])) : [];
@@ -4331,7 +4377,7 @@ function brineSVG(d, err){
 
   const W = 380, H = 196, PL = 30, PR = 8, PT = 26, PB = 34;
   const pW = W - PL - PR, pH = H - PT - PB;
-  const dRb = w => brineVeggKorr(w[6], w.length > 7 ? w[7] : NaN, w[2] - w[6] * BRINE_RB) - w[6] * BRINE_RB;   // fra scriptets q·0,09 til full korreksjon (v62: væsken = scriptets T_vegg − q·0,09)
+  const dRb = w => brineVeggKorr(w[6], w.length > 7 ? w[7] : NaN, w[2] - w[6] * BRINE_RB, RB) - w[6] * BRINE_RB;   // fra scriptets q·0,09 til full korreksjon (v62: væsken = scriptets T_vegg − q·0,09)
   const wk = weeks.map(w => ({ ws: w[0], t: w[0] + 3.5 * DAY, n: Number(w[1]) || 0,
                                med: w[2] + dRb(w), p25: w[3] + dRb(w), p75: w[4] + dRb(w), raw: w[5] }));
 
@@ -4438,7 +4484,7 @@ function brineSVG(d, err){
 // besøk ville ellers gitt et falskt varsel før første henting.
 function scriptAlder(lastTick, hentet, navn){
   if (!hentet || !Number.isFinite(lastTick)) return '';
-  const min = (Date.now() - lastTick) / 60000;
+  const min = (hentet - lastTick) / 60000;             // fra hentetidspunktet: etter vekking er dataene gamle, ikke scriptet
   if (min < 30) return '';
   const t = min < 120 ? Math.round(min) + ' min' : min < 2880 ? kom(min / 60, 1) + ' t' : kom(min / 1440, 1) + ' døgn';
   return `⚠️ ${navn} har ikke kjørt på ${t} — sjekk at flowen i Homey er på`;
@@ -4582,7 +4628,10 @@ function wellInverse(A){
 }
 
 // d = { base: ms for time 0, bins: [[h, qAvg, qRun, Tf, runFrac, gp2], …] }
-function wellFit(d, forrige, valg){
+// v69: en generator som stopper (yield) før hver prøvde (λ, R2). Appen kjører den med wellIBiter, så skjermen ikke låses.
+// wellFit regner alt i ett strekk, til testene.
+function wellFit(...a){ const g = wellFitSteg(...a); let s; do s = g.next(); while (!s.done); return s.value; }
+function* wellFitSteg(d, forrige, valg){
   const W = WELL, HOUR = (d && d.binSec) || 3600;   // binstørrelse i sekunder
   if (!d || !Array.isArray(d.bins) || !d.bins.length)
     return { ok: false, why: 'ingen data' };
@@ -4817,33 +4866,30 @@ function wellFit(d, forrige, valg){
   }
 
   // Varmstart fra forrige løsning; ellers grovt rutenett. Så Nelder–Mead.
+  function* prov(l, r2){ yield; const r = prosjekter(l, r2); return { p: [l, r2], r, f: r ? r.rss : Infinity }; }
   let best = null;
   if (forrige && forrige.ok && forrige.lambda > 0.5 && forrige.R2 > 0.001)
-    best = prosjekter(forrige.lambda, forrige.R2);
+    best = (yield* prov(forrige.lambda, forrige.R2)).r;
   if (!best)
     for (const lam of [1.6, 2.0, 2.4, 2.8, 3.3, 3.9])
       for (const R2 of [0.01, 0.03, 0.06, 0.10, 0.16]) {
-        const r = prosjekter(lam, R2);
+        const r = (yield* prov(lam, R2)).r;
         if (r && (!best || r.rss < best.rss)) best = r;
       }
   if (!best) return { ok: false, why: 'modellen konvergerte ikke', days: days };
-  let simplex = [[best.lam, best.R2], [best.lam * 1.12, best.R2], [best.lam, best.R2 * 1.4 + 0.004]]
-    .map(p => ({ p, r: prosjekter(p[0], p[1]) }))
-    .map(s => ({ p: s.p, r: s.r, f: s.r ? s.r.rss : Infinity }));
+  let simplex = [{ p: [best.lam, best.R2], r: best, f: best.rss }, yield* prov(best.lam * 1.12, best.R2), yield* prov(best.lam, best.R2 * 1.4 + 0.004)];
   for (let it = 0; it < 60; it++) {
     simplex.sort((a, b) => a.f - b.f);
     const [b0, b1, w] = simplex;
     if (Math.abs(w.f - b0.f) < 1e-6 * (1 + b0.f)) break;   // λ stabil til ~0,02 %
     const c = [(b0.p[0] + b1.p[0]) / 2, (b0.p[1] + b1.p[1]) / 2];
-    const at = (k) => { const p = [c[0] + k * (w.p[0] - c[0]), c[1] + k * (w.p[1] - c[1])];
-      const r = prosjekter(p[0], p[1]); return { p, r, f: r ? r.rss : Infinity }; };
-    const refl = at(-1);
-    if (refl.f < b0.f) { const exp = at(-2); simplex[2] = exp.f < refl.f ? exp : refl; }
+    const at = k => prov(c[0] + k * (w.p[0] - c[0]), c[1] + k * (w.p[1] - c[1]));
+    const refl = yield* at(-1);
+    if (refl.f < b0.f) { const exp = yield* at(-2); simplex[2] = exp.f < refl.f ? exp : refl; }
     else if (refl.f < b1.f) simplex[2] = refl;
-    else { const con = at(0.5);
+    else { const con = yield* at(0.5), halv = s => prov((s.p[0] + b0.p[0]) / 2, (s.p[1] + b0.p[1]) / 2);
       if (con.f < w.f) simplex[2] = con;
-      else simplex = [b0, ...[b1, w].map(s => { const p = [(s.p[0] + b0.p[0]) / 2, (s.p[1] + b0.p[1]) / 2];
-        const r = prosjekter(p[0], p[1]); return { p, r, f: r ? r.rss : Infinity }; })]; }
+      else simplex = [b0, yield* halv(b1), yield* halv(w)]; }
   }
   simplex.sort((a, b) => a.f - b.f);
   best = simplex[0].r;
@@ -4868,11 +4914,11 @@ function wellFit(d, forrige, valg){
   const se = inv ? inv.map((r, i) => Math.sqrt(Math.max(0, s2 * r[i]))) : beta.map(() => NaN);
   // λ og R2: krumningen av restsummen, profilert over de lineære parameterne
   const hL = lam * 0.02, hR = Math.max(0.002, R2fit * 0.05);
-  const F = (a, b) => { const r = prosjekter(lam + a, R2fit + b); return r ? r.rss : NaN; };
+  const F = function* (a, b) { const r = (yield* prov(lam + a, R2fit + b)).r; return r ? r.rss : NaN; };
   const f0 = best.rss;
-  const Hll = (F(hL, 0) - 2 * f0 + F(-hL, 0)) / (hL * hL);
-  const Hrr = (F(0, hR) - 2 * f0 + F(0, -hR)) / (hR * hR);
-  const Hlr = (F(hL, hR) - F(hL, -hR) - F(-hL, hR) + F(-hL, -hR)) / (4 * hL * hR);
+  const Hll = ((yield* F(hL, 0)) - 2 * f0 + (yield* F(-hL, 0))) / (hL * hL);
+  const Hrr = ((yield* F(0, hR)) - 2 * f0 + (yield* F(0, -hR))) / (hR * hR);
+  const Hlr = ((yield* F(hL, hR)) - (yield* F(hL, -hR)) - (yield* F(-hL, hR)) + (yield* F(-hL, -hR))) / (4 * hL * hR);
   const det = Hll * Hrr - Hlr * Hlr;
   const lamSE = det > 0 ? Math.sqrt(2 * s2 * Hrr / det) : NaN;
   const R2SE  = det > 0 ? Math.sqrt(2 * s2 * Hll / det) : NaN;
@@ -5009,6 +5055,8 @@ try { const c = localStorage.getItem('trtKap'); if (c) { const p = JSON.parse(c)
 try { const c = localStorage.getItem('trtCache'); if (c) { const p = JSON.parse(c); if (p && p.v === 2) trtData = p; } } catch(_) {}
 try { const c = localStorage.getItem('trtArkiv'); if (c) { const p = JSON.parse(c); if (p && p.v === 1) trtArkiv = p; } } catch(_) {}
 try { const c = localStorage.getItem('trtStill'); if (c) { const p = JSON.parse(c); if (p && p.v === 1) trtStill = p; } } catch(_) {}
+const trtGrunnlagNaa = () => JSON.stringify([trtData && [trtData.base, trtData.q, trtData.pts, trtData.still, trtData.hist, trtData.giverKorr], trtArkiv, trtStill]);
+trtGrunnlag = trtGrunnlagNaa();                                // samme data som sist gir ikke ny tilpasning etter første henting
 // Arkivblokkene som egne perioder i tilpasningen
 // Siste pålitelige resultat, lagret i nettleseren (uten serien)
 function wellLagreSiste(fit){
@@ -5017,6 +5065,26 @@ function wellLagreSiste(fit){
 function wellSiste(){
   try { const v = JSON.parse(localStorage.getItem('trtSiste') || 'null');
         return v && v.ok && Number.isFinite(v.T0) ? { ...v, gammel: true } : null; } catch (_) { return null; }
+}
+// ── Tilpasningen i biter (v69) ──
+// En tilpasning prøver 50–90 punkt (λ, R2) på noen få ms hver. wellIBiter regner i WELL_BIT ms om gangen (én ramme ved
+// 60 Hz), så trykk, rulling og tegning slipper til imellom. Alle tilpasningene står i samme kø: to regnes aldri samtidig.
+// Skjult side: køen venter. Er brønndataene byttet ut siden grunnlaget (trtGrunnlag), avbrytes den, og svaret er null.
+const WELL_BIT = 16;
+let wellKo = Promise.resolve();
+function wellIBiter(grunnlag, ...a){
+  const svar = wellKo.then(async () => {
+    const steg = wellFitSteg(...a);
+    for (let s = {};;) {
+      do await new Promise(f => setTimeout(f, document.hidden ? 1000 : 0));
+      while (document.hidden);
+      if (trtGrunnlag !== grunnlag) return null;
+      if (s.done) return s.value;                              // etter pausen, så tegningen får sin egen tur
+      for (const t = performance.now(); !s.done && performance.now() - t < WELL_BIT;) s = steg.next();
+    }
+  });
+  wellKo = svar.catch(() => {});
+  return svar;
 }
 // ── Treffsikkerhet (v58) ──
 // To ting regnes i bakgrunnen etter hovedtilpasningen, høyst for hver 6. time med nye data, og huskes:
@@ -5044,7 +5112,7 @@ function wellTreff(ferdig){
   if (treffBusy || !trtData || !trtFit || !trtFit.ok) return false;
   const full = trtFit, pk = (full.series || []).filter(p => p[4] === 0).map(p => p[0]);
   if (pk.length < TREFF.minPunkt) return false;
-  const nokkel = treffNokkel(), b = trtToBins(trtData), seg = arkivSeg();
+  const nokkel = treffNokkel(), b = trtToBins(trtData), seg = arkivSeg(), grunnlag = trtGrunnlag;
   if (!b) return false;
   const i0 = Math.min(...pk), i1 = Math.max(...pk) + 1, K = TREFF.blokker, kT = trtData.q.length - TREFF.testDager * 96;
   const jobber = [];
@@ -5056,7 +5124,7 @@ function wellTreff(ferdig){
   const lams = [], T0s = []; let prog = null;
   const se = v => { const m = v.reduce((s, x) => s + x, 0) / v.length; return Math.sqrt((v.length - 1) / v.length * v.reduce((s, x) => s + (x - m) ** 2, 0)); };
   treffBusy = true;
-  const neste = () => {
+  const neste = async () => {
     const ut = jobber.shift();
     if (!ut) {
       trtTreff = { v: 1, n: nokkel, t: Date.now(), seLam: lams.length === K ? se(lams) : null, seT0: T0s.length === K ? se(T0s) : null, prog: prog };
@@ -5066,7 +5134,8 @@ function wellTreff(ferdig){
       return;
     }
     try {
-      const f = wellFit(b, full, { seg: seg, utelat: ut });
+      const f = await wellIBiter(grunnlag, b, full, { seg: seg, utelat: ut });
+      if (!f) { treffBusy = false; return; }                   // nye data: begynner på nytt etter neste tilpasning
       if (f && f.ok && jobber.length) { lams.push(f.lambda); T0s.push(f.T0); }
       else if (f && f.ok) {
         const e = f.test.filter(p => !p[3]).map(p => p[1] - p[2]);
@@ -5330,7 +5399,7 @@ async function fetchTrt(base, key){
       catch (_) {}
     }
     // Ny tilpasning bare når grunnlaget er endret (nytt kvarter, stillstand eller arkiv), ikke ved hver henting
-    const grunnlag = JSON.stringify([trtData && [trtData.base, trtData.q, trtData.pts, trtData.still, trtData.hist, trtData.giverKorr], trtArkiv, trtStill]);
+    const grunnlag = trtGrunnlagNaa();
     if (grunnlag !== trtGrunnlag) { trtGrunnlag = grunnlag; trtFit = null; }
   } catch (e) {
     trtErr = (e.status === 401 || e.status === 403) ? 'API-nøkkelen mangler tilgangen «Vis variabler»'
@@ -5669,7 +5738,7 @@ function wellScales(fit, live){
     wellScale({ label: 'Prognosefeil siste 7 døgn', unit: 'K', dec: 2, min: -0.5, max: 0.5,
       zones: [{ to: -0.2, col: '#b45309', name: 'for varm' }, { to: -0.1, col: '#0e7490', name: '' }, { to: 0.1, col: '#15803d', name: 'treffer' },
               { to: 0.2, col: '#0e7490', name: '' }, { to: 0.5, col: '#b45309', name: 'for kald' }],
-      val: tf ? tf.snitt : null, err: tf ? tf.rms : null, wait: ok && !fit.gammel && fit.days >= TREFF.minDager ? 'regnes' : wait,
+      val: tf ? tf.snitt : null, err: tf ? tf.rms : null, wait: ok && !fit.gammel && fit.days >= TREFF.minDager ? (trtTreff && trtTreff.n === treffNokkel() && !trtTreff.prog ? 'for få målinger' : 'regnes') : wait,
       note: 'Modellen for varm: målt væske kaldere enn ventet.' }),
     wellScale({ tr: 'qMean', trt: 'Belastning, snitt', label: 'Belastning, snitt', unit: 'W/m', dec: 1, min: 0, max: 25, rev: true,
       zones: [{ to: 9, col: '#15803d', name: 'lett' }, { to: 17, col: '#0e7490', name: 'normal dim.' }, { to: 25, col: '#b45309', name: 'høy' }],
@@ -5691,9 +5760,9 @@ function buildWellPanel(){
   if (trtData && !trtFit && !wellBusy) {
     // Tilpasningen tar 0,1–0,4 s: tegn med forrige resultat først, regn etterpå
     wellBusy = true;
-    setTimeout(() => {
-      try { const b = trtToBins(trtData);
-            trtFit = b ? wellFit(b, trtFitPrev, { seg: arkivSeg() }) : { ok: false, why: 'ugyldige data' };
+    setTimeout(async () => {
+      try { const b = trtToBins(trtData);                 // null: nye data mens den regnet, og buildWellPanel begynner på nytt
+            trtFit = b ? await wellIBiter(trtGrunnlag, b, trtFitPrev, { seg: arkivSeg() }) : { ok: false, why: 'ugyldige data' };
             if (trtFit && trtFit.ok) trtFitPrev = trtFit;
             if (trtFit && trtFit.ok && wellKvalitet(trtFit).ok) wellLagreSiste(trtFit); }
       catch (e) { trtFit = { ok: false, why: 'beregningsfeil' }; }
@@ -5735,9 +5804,11 @@ function buildWellPanel(){
     const dg = (trtData.q || []).length / 96, np = (trtData.pts || []).length;
     const trengs = WELL.minBins * 4;                  // gyldige kvarter
     status = dg < WELL.minDays
-      ? `Samler data: ${kom(dg, 1)} av ${WELL.minDays} døgn · ${np} målepunkt`
+      ? `Samler data: ${kom(dg, 1)} av ${kom(WELL.minDays, 1)} døgn · ${np} målepunkt`
+      : np >= trengs ? `Regner … · ${np} målepunkt · ${kom(dg, 1)} døgn`
       : `Samler målepunkt: ${np} av ${trengs} · ${kom(dg, 1)} døgn`;
   }
+  if (trtData && trtErr) status = `⚠️ ${trtErr} — viser sist lagrede data · ` + status;
   const varsel = scriptAlder(trtData && trtData.lastTick, trtHentet, 'Brønnscriptet');
   if (varsel) status = varsel + ' · ' + status;
   if (fv && fv.nStill && !gammel) status += ` · ${fv.nStill} stillstandspunkt`;
@@ -5746,8 +5817,8 @@ function buildWellPanel(){
     status += ` · arkiv ${ad.toFixed(0)} døgn`;
   }
   // v64: nibe_stillarkiv skal kjøre hver dag
-  if (trtStill && Number.isFinite(trtStill.t) && Date.now() - trtStill.t > 3 * 86400000)
-    status = `⚠️ Stillstandsarkivet (nibe_stillarkiv) er ikke oppdatert på ${Math.floor((Date.now() - trtStill.t) / 86400000)} døgn · ` + status;
+  if (trtHentet && trtStill && Number.isFinite(trtStill.t) && trtHentet - trtStill.t > 3 * 86400000)
+    status = `⚠️ Stillstandsarkivet (nibe_stillarkiv) er ikke oppdatert på ${Math.floor((trtHentet - trtStill.t) / 86400000)} døgn · ` + status;
   el.innerHTML = '<div style="margin:0 -.55rem">' + wellSVG(fv, live) + '</div>' +
     `<div class="wp-st">${status}</div>` +
     `<div id="wellUtv" style="margin:6px 0 4px"></div>` + wellScales(fv, live) + kapasitetSeksjon(fv) + (maalingPaagaar(trtData) ? maalekontrollSeksjon() : '');
@@ -5788,7 +5859,8 @@ function wellUtvikling(){
   if (!mangler.length) return;
   utvBusy = true;
   let forrige = null;
-  const neste = () => {
+  const grunnlag = trtGrunnlag;
+  const neste = async () => {
     const d = mangler.shift();
     if (d === undefined) {
       utvBusy = false;
@@ -5797,9 +5869,10 @@ function wellUtvikling(){
     }
     try {
       const k = d * 96;
-      const r = wellFit(trtToBins({ ...trtData, q: trtData.q.slice(0, k),
+      const r = await wellIBiter(grunnlag, trtToBins({ ...trtData, q: trtData.q.slice(0, k),
                                    pts: trtData.pts.filter(p => p[0] < k),
                                    still: (trtData.still || []).filter(p => p[0] < k) }), forrige, { seg: arkivSeg() });
+      if (!r) { utvBusy = false; return; }               // nye data: fortsetter fra neste buildWellPanel
       if (r && r.ok) {
         forrige = r;
         // v44: + Rb ved lav last, snittuttak og nedkjøling nå – til trendvinduet (eldre døgn har bare de seks første)
@@ -5822,8 +5895,9 @@ function wellUtvSVG(){
   if (utvCache && utvCache.e) for (const [d, e] of Object.entries(utvCache.e)) if (e) pts.push({ d: +d, v: e });
   const f = (typeof trtFit !== 'undefined' && trtFit && trtFit.ok) ? trtFit : null;
   const off = (utvCache && Number.isFinite(utvCache.origo) && trtData) ? Math.round((trtData.base - utvCache.origo) / 86400000) : 0;
-  if (f && !pts.some(p => Math.abs(p.d - (f.days + off)) < 0.05))
-    pts.push({ d: f.days + off, v: [f.lambda, f.sLambda, f.RvHoy, f.sRvHoy, f.T0, f.sT0] });
+  const dNaa = f && trtData ? trtData.q.length / 96 + off : NaN;                       // hele vinduet: f.days teller ikke hull i starten
+  if (Number.isFinite(dNaa) && !pts.some(p => Math.abs(p.d - dNaa) < 0.05))
+    pts.push({ d: dNaa, v: [f.lambda, f.sLambda, f.RvHoy, f.sRvHoy, f.T0, f.sT0] });
   pts.sort((a, b) => a.d - b.d);
   if (pts.length < 2) return '';
   const X = WELLX, W = 340, L = 76, R = 8, rh = 38, gap = 7, top = 17;
@@ -5897,9 +5971,10 @@ async function exJSON(url, h){
 async function exVariabler(t){
   const vars = Object.values(await exJSON(t.base + '/api/manager/logic/variable', t.h));
   const ut = {};
-  for (const navn of ['nibe_trt_history', 'nibe_trt_arkiv', 'nibe_trt_stillarkiv', 'nibe_trt_minutt', 'nibe_trt_kapasitet', 'nibe_brine_history', 'nibe_cop_history', 'nibe_kjolekrets', 'nibe_kjolekrets_logg', 'nibe_sone', 'nibe_trend', 'nibe_trend_naa', 'nibe_varighet', 'nibe_varighet_arkiv', 'nibe_dogn', 'nibe_hendelser']) {
+  for (const navn of ['nibe_trt_history', 'nibe_trt_arkiv', 'nibe_trt_stillarkiv', 'nibe_trt_kapasitet', 'nibe_brine_history', 'nibe_cop_history', 'nibe_kjolekrets', 'nibe_kjolekrets_logg', 'nibe_sone', 'nibe_trend', 'nibe_trend_naa', 'nibe_varighet', 'nibe_varighet_arkiv', 'nibe_dogn', 'nibe_hendelser', 'nibe_status']) {
     const v = vars.find(x => x.name === navn);
     if (!v) { ut[navn] = null; continue; }
+    if (navn === 'nibe_status') v.value = String(v.value).replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, 'IP');      // feiltekster kan inneholde pumpas adresse
     try { ut[navn] = JSON.parse(v.value); } catch (_) { ut[navn] = v.value; }
   }
   return ut;
@@ -5957,7 +6032,10 @@ async function eksportHent(){
     if (!medVar && !medIns) throw new Error('Velg minst én del');
     const pakke = { eksportert: new Date().toISOString(), app: APP_VERSION };
     if (medVar) pakke.variabler = await exVariabler(t);
-    if (medIns) pakke.innsikt = await exInnsikt(t, document.getElementById('exRes').value);
+    if (medIns) {
+      try { pakke.innsikt = await exInnsikt(t, document.getElementById('exRes').value); }
+      catch (e) { if (!medVar) throw e; pakke.innsikt = { serier: {}, feil: ['Innsikt ble ikke hentet: ' + feilTekst(e)] }; }       // variablene er alt hentet og beholdes
+    }
     eksportTekst = JSON.stringify(pakke);
     const l = ['Klar: ' + Math.max(1, Math.round(eksportTekst.length / 1024)) + ' kB'];
     if (pakke.variabler) for (const [k, v] of Object.entries(pakke.variabler))
@@ -5970,7 +6048,7 @@ async function eksportHent(){
     }
     st.textContent = l.join('\n');
     kop.disabled = last.disabled = false;
-  } catch (e) { st.textContent = '⚠️ ' + e.message; }
+  } catch (e) { st.textContent = '⚠️ ' + feilTekst(e); }
   btn.disabled = false;
 }
 function exKopierGammel(){
@@ -6048,6 +6126,7 @@ const eaValg = { sig: '90', cop: '7', kopt: 'v', ene: '30', spa: 'alt', hen: 'al
 // Alt fra Homey og nettleserens lager renses til rene tall før bruk
 function eaRens(p){
   if (!p || !Array.isArray(p.k) || !p.d || typeof p.d !== 'object') return null;
+  if (!['pv', 'pt', 'ev', 'et'].every(x => p.k.includes(x))) return null;                  // ødelagt arkiv skal ikke bli til «0 kWh»
   const k = p.k.map(x => /^[a-z]{1,4}$/.test(x) ? x : ''), d = [];
   for (const [n, r] of Object.entries(p.d)) {
     if (!/^\d{5}$/.test(n) || !Array.isArray(r)) continue;
@@ -6113,7 +6192,8 @@ function eaRamme(el, h, y, x, xt, enhet, navn){
   return o;
 }
 // Berøring: nærmeste punkt på x-aksen. vis(i) skriver teksten i leselinja
-function eaPek(boks, xs, vis, hvile, o){
+// ys (valgfri): høyden på hvert punkt, så et trykk i et spredningsdiagram treffer prikken og ikke bare nærmeste x
+function eaPek(boks, xs, vis, hvile, o, ys){
   const svg = boks.querySelector('svg'), les = boks.parentElement.querySelector('.dt-les');
   if (!svg || !les) return;
   les.textContent = hvile;
@@ -6122,7 +6202,8 @@ function eaPek(boks, xs, vis, hvile, o){
   svg.appendChild(m);
   const pek = ev => {
     const r = svg.getBoundingClientRect(); if (!r.width || !xs.length) return;
-    const x = (ev.clientX - r.left) / r.width * o.W; let i = 0; xs.forEach((v, j) => { if (Math.abs(v - x) < Math.abs(xs[i] - x)) i = j; });
+    const x = (ev.clientX - r.left) / r.width * o.W, y = (ev.clientY - r.top) / r.height * o.h, avst = j => Math.hypot(xs[j] - x, ys ? ys[j] - y : 0);
+    let i = 0; xs.forEach((v, j) => { if (avst(j) < avst(i)) i = j; });
     m.setAttribute('x1', xs[i]); m.setAttribute('x2', xs[i]); m.setAttribute('visibility', 'visible'); les.textContent = vis(i);
   };
   svg.addEventListener('pointerdown', pek);
@@ -6164,7 +6245,7 @@ function eaSig(b){
   }
   g.innerHTML = o.g + '</svg>';
   const sort = dager.slice().sort((a, c) => a.ut - c.ut);
-  eaPek(g, sort.map(x => o.px(x.ut)), i => { const x = sort[i]; return `${eaDato(x.n)} · ${eaTall(x.ut)} °C ute · ${eaTall(x.pv / 24)} kW varme`; }, s ? `${s.n} døgn under ${EA.varmMaks} °C · kaldeste ${eaTall(sort[0].ut)} °C · spredning ${eaTall(s.s)} kW` : les.textContent, o);
+  eaPek(g, sort.map(x => o.px(x.ut)), i => { const x = sort[i]; return `${eaDatoA(x.n)} · ${eaTall(x.ut)} °C ute · ${eaTall(x.pv / 24)} kW varme`; }, s ? `${s.n} døgn under ${EA.varmMaks} °C · kaldeste ${eaTall(sort[0].ut)} °C · spredning ${eaTall(s.s)} kW` : les.textContent, o, sort.map(x => o.py(x.pv / 24)));
 }
 
 // ── 2. COP målt mot forventet ──
@@ -6181,7 +6262,7 @@ function eaCopTimer(L){
   return ut.sort((a, b) => a.x - b.x);
 }
 const eaCopDogn = dager => dager.filter(x => x.rh >= 4 && x.re > 0 && x.rb != null && x.rk != null && x.rz > 0)
-  .map(x => ({ x: x.n + 0.5, c: x.rp / x.re, f: eaForventet(x.rz, x.rk, x.rb), kwh: x.rp, el: x.re, t: eaDato(x.n) })).filter(x => x.f > 1);
+  .map(x => ({ x: x.n + 0.5, c: x.rp / x.re, f: eaForventet(x.rz, x.rk, x.rb), kwh: x.rp, el: x.re, t: eaDatoA(x.n) })).filter(x => x.f > 1);
 // Tappevann og total: ett punkt per døgn fra pumpas egne tellere, så COP her er den samme som i «energi og SCOP per periode».
 // Forventet strøm til tappevann følger av mengden og utetemperaturen (EA.refT). For romvarme brukes avviket i de rene varmetimene på hele døgnet.
 // Romvarme uten nok rene varmetimer (alle døgn før 15.12.2026) har ingen forventet verdi, og da har totalen det heller ikke.
@@ -6197,7 +6278,7 @@ function eaForvVarme(x){
 function eaTellerDogn(dager, total){
   return dager.filter(x => x.f !== 2).map(x => {
     const kwh = (x.pt || 0) + (total ? x.pv || 0 : 0), el = (x.et || 0) + (total ? x.ev || 0 : 0), fEl = eaForvTappe(x) + (total ? eaForvVarme(x) : 0);
-    return { x: x.n + 0.5, kwh, el, fEl, c: kwh / el, f: kwh / fEl, t: eaDato(x.n) };
+    return { fyring: total && x.pv > 0.5, x: x.n + 0.5, kwh, el, fEl, c: kwh / el, f: kwh / fEl, t: eaDatoA(x.n) };
   }).filter(x => x.kwh > 0 && x.el > 0);
 }
 // band: ± % rundt forventet for ett punkt. normal: grense for normalt avvik (%) i 7 døgn og i lengre perioder. min: minste kWh for å tegne et døgn
@@ -6210,19 +6291,22 @@ function eaCop(b){
   const slag = eaValg.kopt, K = EA_COP[slag], varme = slag === 'v', uke = eaValg.cop === '7', timer = varme && uke, lang = !varme && !uke, dager = eaSiste(eaDogn.d, eaValg.cop);
   const p = timer ? eaCopTimer(eaTrend) : varme ? eaCopDogn(dager) : eaTellerDogn(dager, slag === 's');
   if (varme) for (const x of p) x.fEl = x.kwh / x.f;
-  const cop = a => eaSum(a, x => x.kwh) / eaSum(a, x => x.el), q = p.filter(x => x.fEl > 0), fCop = eaSum(q, x => x.kwh) / eaSum(q, x => x.fEl), avvik = (cop(q) / fCop - 1) * 100, grense = K.normal[uke ? 0 : 1], band = lang ? K.normal[0] : K.band;
+  const cop = a => eaSum(a, x => x.kwh) / eaSum(a, x => x.el), q = p.filter(x => x.fEl > 0), fCop = eaSum(q, x => x.kwh) / eaSum(q, x => x.fEl), avvik = (cop(q) / fCop - 1) * 100;
+  // Målt og forventet gjelder alltid de samme døgnene (q). Uten fyring er totalen bare tappevann og får grensene derfra. Få døgn får grensen for korte perioder
+  const G = slag === 's' && !q.some(x => x.fyring) ? EA_COP.t : K, grense = G.normal[uke || q.length <= 10 ? 0 : 1], band = lang ? G.normal[0] : G.band, utvalg = !varme && q.length > 0 && q.length < p.length;
   b.innerHTML = eaKnapp('kopt', [['v', 'VARME'], ['t', 'TAPPEVANN'], ['s', 'TOTAL']]) + eaKnapp('cop', [['7', '7 D'], ['90', '90 D'], ['365', '1 ÅR']]) + (p.length ? eaFlis([
-    ['Målt ' + K.navn, eaTall(cop(p), 2), '', varme ? K.sub : `${K.sub}, ${p.length} døgn`],
-    ['Forventet ' + K.navn, eaTall(fCop, 2), '', q.length && q.length < p.length ? `i ${q.length} døgn med full måling, der målt er ${eaTall(cop(q), 2)}` : K.fsub],
+    ['Målt ' + K.navn, eaTall(cop(utvalg ? q : p), 2), '', varme ? K.sub : utvalg ? `${q.length} døgn med full måling · hele perioden ${eaTall(cop(p), 2)}` : `${K.sub}, ${p.length} døgn`],
+    ['Forventet ' + K.navn, eaTall(fCop, 2), '', K.fsub],
     ['Avvik', (avvik >= 0 ? '+' : '') + eaTall(avvik), '%', !q.length ? 'for få målinger' : Math.abs(avvik) < grense ? `normalt, under ${grense} %` : avvik < 0 ? '⚠️ dårligere enn normalt' : 'bedre enn normalt'],
   ]) : '') + eaLes + eaLg([['●', K.farge, lang ? 'målt per døgn' : 'målt'], ...(lang ? [['━', K.farge, 'målt, 7 døgn samlet']] : []), ['━', '#e2eef8', lang ? 'forventet, 7 døgn samlet' : 'forventet'], ['▒', 'rgba(226,238,248,.4)', `± ${band} %`]]);
   const g = b.querySelector('.ea-g'), vis = p.filter(x => x.kwh >= K.min);
-  if (vis.length < 2) { g.innerHTML = eaMeld(timer && !eaTrend ? eaFeil || 'Henter timesverdier' : varme ? 'Samler rene varmetimer. Lagringen startet 14.12.2026.' : 'For lite forbruk i perioden'); return; }
+  if (vis.length < 2) { g.innerHTML = eaMeld(timer && !eaTrend ? eaFeil || 'Henter timesverdier' : varme ? (eaDogn.d.some(x => x.rh > 0) ? 'For få rene varmetimer i perioden' : 'Samler rene varmetimer. Lagringen startet 14.12.2026.') : 'For lite forbruk i perioden'); return; }
   // Enkeltdøgn spriker, så i lange perioder tegnes kurvene for de siste sju døgnene samlet. Forventet krever minst fire døgn med verdi
   const siste7 = (a, x) => a.filter(y => y.x <= x.x && y.x > x.x - 7);
   const kurve = lang ? vis.map(x => { const u = siste7(q, x); return { x: x.x, f: u.length < 4 ? NaN : eaSum(u, y => y.kwh) / eaSum(u, y => y.fEl) }; }) : vis;
   const lo = vis[0].x - 0.2, hi = vis[vis.length - 1].x + 0.2, alle = vis.map(x => x.c).concat(kurve.map(x => x.f)).filter(Number.isFinite), xt = [], steg = Math.max(1, Math.round((hi - lo) / 7));
-  for (let n = Math.ceil(lo); n <= hi; n += steg) xt.push([n, eaDato(n)]);
+  const midt = timer ? 0 : 0.5;                          // døgnpunktene står midt på døgnet
+  for (let n = Math.ceil(lo - midt); n + midt <= hi; n += steg) xt.push([n + midt, eaDato(n)]);
   const o = eaRamme(g, 170, { lo: Math.min(...alle) * .95, hi: Math.max(...alle) * 1.05 }, { lo, hi }, xt, K.navn, `Målt og forventet ${K.navn}`);
   // Forventet: en ny bit når verdien mangler eller hullet er for langt
   const maksHull = timer ? 0.35 : 4, biter = []; let forrige = null;
@@ -6279,7 +6363,8 @@ function eaEne(b){
     const p = eaTall((x.pv / naa / (eaSum(x.tidl.d, y => y.pv) / foer) - 1) * 100, 0);
     return ` · ${/^[−0]/.test(p) ? '' : '+'}${p} % per graddag mot i fjor`;
   };
-  eaPek(g, gr.map((x, i) => o.px(i)), i => { const x = gr[i]; return `${type === 'u' ? 'uke fra ' : ''}${x.navn} · ${eaTall(x.pv + x.pt, 0)} kWh av ${eaTall(x.ev + x.et, 1)} · COP ${eaTall((x.pv + x.pt) / (x.ev + x.et), 1)} · ${eaTall(x.ut)} °C${fjor(x)}`; },
+  const ufull = x => { const n = type === 'd' ? 1 : type === 'u' ? 7 : new Date(Date.UTC(Math.floor(x.k / 12), x.k % 12 + 1, 0)).getUTCDate(); return x.d.length < n ? ` · ${x.d.length} av ${n} døgn` : ''; };
+  eaPek(g, gr.map((x, i) => o.px(i)), i => { const x = gr[i]; return `${type === 'u' ? 'uke fra ' : ''}${x.navn} · ${eaTall(x.pv + x.pt, 0)} kWh av ${eaTall(x.ev + x.et, 1)} · COP ${eaTall((x.pv + x.pt) / (x.ev + x.et), 1)} · ${eaTall(x.ut)} °C${ufull(x)}${fjor(x)}`; },
     `${eaDatoA(dager[0].n)}–${eaDatoA(dager[dager.length - 1].n)} · ${dager.length} døgn · ${eaTall(eaSn(dager.map(x => x.ut).filter(x => x != null)))} °C ute i snitt`, o);
 }
 
@@ -6347,22 +6432,23 @@ function eaSpa(b){
 }
 
 // ── 6. Hendelser ──
+let eaHenAntall = 40;                                  // hvor mange som vises, øker med «VIS … ELDRE»
 function eaHen(b){
   b.textContent = '';
   const nu = Date.now(), alle = (eaHend || []).slice().sort((x, y) => y[0] - x[0]).map(([fra, til, type, tekst]) => {
     const varte = til === fra ? 0 : (til || nu / 60000) * 60000 - fra * 60000;                    // slutt = start: kort alarm fra historikken, uten kjent varighet
     const i = type === 'alarm' ? alarmInfo(tekst, varte) : type === 'kompressor' ? { nivaa: 2, hva: 'Kompressoren sto på 0 Hz selv om den var meldt på', raad: 'Pumpa ga ikke varme. Se alarmloggen på pumpa (meny 3.4), og start den på nytt hvis det skjer igjen.' }
-      : { nivaa: 1, hva: type.startsWith('kilde_') ? (HELSE_KILDE[type.slice(6)] || type.slice(6)) + ': ingen nye data' : type.startsWith('modul_') ? 'Modulen «' + type.slice(6) + '» i nibe_kjerne feilet' : type.startsWith('delvis_') ? 'Modulen «' + type.slice(7) + '» i nibe_kjerne manglet noen verdier' : type,
+      : { nivaa: 1, hva: type.startsWith('kilde_') ? (HELSE_KILDE[type.slice(6)] || type.slice(6)) + ': ingen nye data' : type.startsWith('modul_') ? 'Modulen «' + type.slice(6) + '» i nibe_kjerne feilet' : type.startsWith('delvis_') ? 'Modulen «' + type.slice(7) + '» i nibe_kjerne manglet noen verdier' : type === 'alarmfelt' ? 'Nibe Main svarte uten alarmstatus' : type,
           raad: til ? 'Gikk over av seg selv.' : 'Varer det lenge, sjekk Homey og nettverket.' };
     return { fra, til, varte, ...i };
   });
   if (!alle.length) { b.innerHTML = eaMeld(eaHend ? 'Ingen hendelser' : eaFeil || 'Henter hendelser'); return; }
-  const ny = (nu - 7 * EA_D) / 60000, uke = alle.filter(x => x.fra > ny || !x.til), sjekk = uke.filter(x => x.nivaa === 2).length, folg = uke.filter(x => x.nivaa === 1).length;
+  const ny = (nu - 7 * EA_D) / 60000, uke = alle.filter(x => (x.til || nu / 60000) > ny), sjekk = uke.filter(x => x.nivaa === 2).length, folg = uke.filter(x => x.nivaa === 1).length;
   b.innerHTML = eaKnapp('hen', [['alt', 'ALLE'], ['30', 'UTEN NORMALE']]);
   const topp = document.createElement('div'); topp.className = 'ea-rt'; topp.style.padding = '.5rem 0';
   topp.textContent = sjekk ? `🔴 Siste 7 døgn: ${sjekk} ${sjekk === 1 ? 'hendelse' : 'hendelser'} du bør sjekke` : folg ? `🟡 Siste 7 døgn: ingenting haster, ${folg} å følge med på` : '🟢 Siste 7 døgn: ingenting du trenger å sjekke';
   b.appendChild(topp);
-  const vis = alle.filter(x => eaValg.hen === 'alt' || x.nivaa > 0).slice(0, 40);
+  const treff = alle.filter(x => eaValg.hen === 'alt' || x.nivaa > 0), vis = treff.slice(0, eaHenAntall);
   for (const x of vis) {
     const d = new Date(x.fra * 60000), r = document.createElement('div'), a = document.createElement('div'), m = document.createElement('span'), c = document.createElement('div'), e = document.createElement('div');
     r.className = 'ea-r'; a.className = 'ea-rt'; c.className = e.className = 'ea-rd'; m.className = 'al-m al-' + x.nivaa; m.textContent = ALARM_NIVAA[x.nivaa];
@@ -6371,6 +6457,8 @@ function eaHen(b){
     e.textContent = x.raad; r.append(a, c, e); b.appendChild(r);
   }
   if (!vis.length) { const t = document.createElement('div'); t.className = 'ea-rd'; t.textContent = 'Bare normale hendelser i loggen'; b.appendChild(t); }
+  if (treff.length > vis.length) { const f = document.createElement('button'); f.type = 'button'; f.className = 'sr-b'; f.style.margin = '20px 0 12px'; f.textContent = `VIS ${Math.min(40, treff.length - vis.length)} ELDRE`;
+    f.addEventListener('click', () => { eaHenAntall += 40; buildEa('hen'); }); b.appendChild(f); }
 }
 
 const EA_FANE = { sig: eaSig, cop: eaCop, ene: eaEne, bro: eaBro, spa: eaSpa, hen: eaHen };
@@ -6387,7 +6475,7 @@ function buildEa(bare){
 async function fetchEa(base, key){
   const aapne = eaAapne(), fersk = eaDogn && eaDogn.siste >= Math.floor((Date.now() - 70 * 60000) / EA_D) - 1;
   // Med alle fanene lukket hentes bare døgnarkivet når det er nye døgn i det (SCOP-grafen bruker dem)
-  if ((!aapne.length && fersk) || Date.now() - eaLast < (!aapne.length ? 60 * 60000 : eaFeil ? 2 * 60000 : EA_EVERY)) return;
+  if ((!aapne.length && fersk) || Date.now() - eaLast < (eaFeil ? 2 * 60000 : !aapne.length ? 60 * 60000 : EA_EVERY)) return;
   eaLast = Date.now();
   try {
     const navn = [EA_HEND].concat(fersk ? [] : [EA_DOGN]);
@@ -6397,7 +6485,7 @@ async function fetchEa(base, key){
     eaFeil = eaDogn ? null : 'Venter på døgnverdier fra nibe_dogn';
     if (aapne.includes('cop')) eaTrend = await trHentLogg({ base, key });
   } catch (e) { eaFeil = e.status === 401 || e.status === 403 ? 'API-nøkkelen mangler tilgangen «Vis variabler»' : 'Fikk ikke hentet døgnverdiene'; }
-  eaSpurt = true; visHelse();
+  eaSpurt = Date.now(); visHelse();
   buildEa();
 }
 document.addEventListener('click', e => {
@@ -6434,7 +6522,7 @@ setStatus(_demo ? 'Demo · Fyll inn tilkobling' : 'Kobler til …');
 // Safari kan la være å svare fra IndexedDB, så den ventes det bare på når den trengs, og høyst 3 s. Kommer svaret senere, kobles det til da
 const cfgDbSvar=lodCfgDb().then(fylt=>{if(fylt&&!_tilk&&okT===0&&startet)doFetch();});
 let startet=false;
-Promise.race([_cfgLagret.ls?null:cfgDbSvar,new Promise(f=>setTimeout(f,3000))]).finally(()=>setTimeout(()=>{startet=true;doFetch();},400));
+Promise.race([_cfgLagret.ls?null:cfgDbSvar,new Promise(f=>setTimeout(f,3000))]).finally(()=>setTimeout(()=>{startet=true;doFetch();},0));
 
 // Vis versjonsnummer i innstillinger-skuffen (og om nøkkelen er lagret)
 visCfgStatus();
