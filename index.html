@@ -15,7 +15,7 @@
 <meta name="referrer" content="no-referrer"/>
 <!-- Sikkerhet (v66): bare scriptet i denne fila får kjøre, og siden kan bare hente data fra Homey-skyen og sin egen adresse. sha256 er fingeravtrykket av
      scriptet. Endres én bokstav i det, må fingeravtrykket regnes ut på nytt med «node verktoy/csp.mjs», ellers stopper appen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vndfGJw06XvAHi8dZn5sno3qmss4PYw6Ssq89torgtg='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6RC35Cns89Is6cKzVi83SwSRfIynYGUhxZR9Wg2wsRQ='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
 <style>
 @font-face{font-family:'DM Mono';font-weight:300;font-display:swap;src:url(fonts/dm-mono-300.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:400;font-display:swap;src:url(fonts/dm-mono-400.woff2) format('woff2')}
@@ -773,7 +773,7 @@ if (window.top !== window.self) { document.documentElement.textContent = ''; thr
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 72;   // v72: termisk effekt når en kald tank lades, brønnprognosen uten kalde målinger, og vekking i Safari. v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
+const APP_VERSION = 73;   // v73: besparelsen gjelder både romvarme og tappevann. v72: termisk effekt når en kald tank lades, brønnprognosen uten kalde målinger, og vekking i Safari. v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
                           // v70: rettelser etter gjennomgang 4.
                           // v69 (22.12.2026): COP for tappevann og total SCOP mot forventet, tydelig prognose for brønnvæsken, statusteksten
                           // ved feil vises, og hentingen stopper ikke opp når Nibe Live har stått.
@@ -6150,7 +6150,9 @@ const EA = {
   dut: -8.8,             // °C, dimensjonerende utetemperatur (Bergen)
   maksUsikker: 1.5,      // kW – er behovet ved dut mer usikkert enn dette, vises ikke energisignaturen
   varmMaks: 10,          // °C – mildere døgn styres av sol, tappevann og tregheten i gulvet. Med grense 8–10 °C gir 30, 60 og 90 døgn samme svar
-  copGammel: 1.9,        // gammel varmepumpe, samme verdi som nibe_benchmark
+  // Gammel luft/vann-varmepumpe, samme verdier som nibe_benchmark. Romvarme: oppgitt av eieren. Tappevann: anslag (1,2–1,6), ikke målt.
+  // Den varmet vannet til 70 °C og lå under 1,9.
+  copGammel: 1.9, copGammelTapp: 1.4,
   // kr/kWh fra og med dato, nyeste sist: Norgespris + energiledd BKK vektet etter timer. Legg til en linje når prisene endres.
   //   2026: 0,50 + 0,34 (0,4613 hverdag kl. 6–22, ellers 0,2329) · 2027: 0,5625 + 0,407 (0,60 hverdag kl. 8–20, ellers 0,30)
   kr: [[Date.UTC(2026, 0, 1) / 86400000, 0.84], [Date.UTC(2027, 0, 1) / 86400000, 0.97]],
@@ -6462,15 +6464,19 @@ function eaBro(b){
 }
 
 // ── 5. Spart mot den gamle varmepumpa ──
-// Samme regnestykke som nibe_benchmark: levert romvarme delt på COP 1,9, minus strømmen NIBE brukte til romvarme. Tappevann er ikke med.
+// Samme regnestykke som nibe_benchmark: den gamle pumpa ville brukt romvarme / copGammel + tappevann / copGammelTapp, og NIBE brukte ev + et.
 function eaSpa(b){
-  const dager = eaSiste(eaDogn.d, eaValg.spa), type = eaValg.spa === '30' ? 'd' : 'm', gr = eaGrupper(dager, type), gml = x => x.pv / EA.copGammel, tot = eaSum(dager, x => x.pv) / EA.copGammel, ny = eaSum(dager, x => x.ev);
-  const spartKr = d => eaSum(d, x => (x.pv / EA.copGammel - x.ev) * eaPris(x.n)), kr = spartKr(dager), snitt = kr / (tot - ny);
+  const dager = eaSiste(eaDogn.d, eaValg.spa), gr = eaGrupper(dager, eaValg.spa === '30' ? 'd' : 'm');
+  const gmlV = x => (x.pv || 0) / EA.copGammel, gmlT = x => (x.pt || 0) / EA.copGammelTapp, spart = x => gmlV(x) + gmlT(x) - (x.ev || 0) - (x.et || 0);
+  const sum = f => eaSum(dager, f), kroner = d => eaSum(d, x => spart(x) * eaPris(x.n)), kwh = sum(spart), kr = kroner(dager);
+  const del = (navn, gammel, varme, strom, cop, merke) => [navn, eaTall(sum(gammel) - sum(strom), 0), 'kWh spart', `COP ${eaTall(sum(varme) / sum(strom))} mot ${eaTall(cop)}${merke}`];
   b.innerHTML = eaKnapp('spa', [['30', '30 D'], ['365', '1 ÅR'], ['alt', 'ALT']]) + eaFlis([
-    ['Spart strøm', eaTall(tot - ny, 0), 'kWh', `${eaTall((1 - ny / tot) * 100, 0)} % mindre til romvarme`], ['Spart', eaTall(kr, 0), 'kr', `ved ${eaTall(snitt * 100, 0)} øre/kWh med energiledd`],
-  ]) + eaLes + eaLg([['▮', EA_F.s, 'NIBE'], ['▮', 'rgba(148,163,184,.38)', `spart mot gammel varmepumpe (COP ${eaTall(EA.copGammel)})`]]);
-  const g = b.querySelector('.ea-g'), o = eaSoyler(g, 160, gr, x => [[x.ev, EA_F.s], [gml(x) - x.ev, 'rgba(148,163,184,.38)']], 'kWh strøm til romvarme', 'Strøm til romvarme, ny og gammel varmepumpe'); g.innerHTML = o.g + '</svg>';
-  eaPek(g, gr.map((x, i) => o.px(i)), i => `${gr[i].navn} · NIBE ${eaTall(gr[i].ev, 0)} kWh · gammel ${eaTall(gml(gr[i]), 0)} kWh · spart ${eaTall(spartKr(gr[i].d), 0)} kr`, `${eaDatoA(dager[0].n)}–${eaDatoA(dager[dager.length - 1].n)} · bare romvarme`, o);
+    ['Spart strøm', eaTall(kwh, 0), 'kWh', `${eaTall(kwh / sum(x => gmlV(x) + gmlT(x)) * 100, 0)} % mindre, varme og tappevann`],
+    ['Spart', eaTall(kr, 0), 'kr', `ved ${eaTall(kr / kwh * 100, 0)} øre/kWh med energiledd`],
+    del('Romvarme', gmlV, x => x.pv, x => x.ev, EA.copGammel, ''), del('Tappevann', gmlT, x => x.pt, x => x.et, EA.copGammelTapp, ' (anslag)'),
+  ]) + eaLes + eaLg([['▮', EA_F.v, 'NIBE romvarme'], ['▮', EA_F.t, 'NIBE tappevann'], ['▮', 'rgba(148,163,184,.38)', 'spart mot gammel varmepumpe']]);
+  const g = b.querySelector('.ea-g'), o = eaSoyler(g, 160, gr, x => [[x.ev, EA_F.v], [x.et, EA_F.t], [spart(x), 'rgba(148,163,184,.38)']], 'kWh strøm', 'Strøm til romvarme og tappevann, ny og gammel varmepumpe'); g.innerHTML = o.g + '</svg>';
+  eaPek(g, gr.map((x, i) => o.px(i)), i => `${gr[i].navn} · NIBE ${eaTall(gr[i].ev + gr[i].et, 0)} kWh · gammel ${eaTall(gmlV(gr[i]) + gmlT(gr[i]), 0)} kWh · spart ${eaTall(kroner(gr[i].d), 0)} kr`, `${eaDatoA(dager[0].n)}–${eaDatoA(dager[dager.length - 1].n)} · romvarme og tappevann`, o);
 }
 
 // ── 6. Hendelser ──
