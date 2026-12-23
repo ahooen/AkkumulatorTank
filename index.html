@@ -15,7 +15,7 @@
 <meta name="referrer" content="no-referrer"/>
 <!-- Sikkerhet (v66): bare scriptet i denne fila får kjøre, og siden kan bare hente data fra Homey-skyen og sin egen adresse. sha256 er fingeravtrykket av
      scriptet. Endres én bokstav i det, må fingeravtrykket regnes ut på nytt med «node verktoy/csp.mjs», ellers stopper appen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l1iw5UhzUUBAqbFV7eI9hKrJbNlP+mgyQeKj2LIVDcI='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vndfGJw06XvAHi8dZn5sno3qmss4PYw6Ssq89torgtg='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
 <style>
 @font-face{font-family:'DM Mono';font-weight:300;font-display:swap;src:url(fonts/dm-mono-300.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:400;font-display:swap;src:url(fonts/dm-mono-400.woff2) format('woff2')}
@@ -286,7 +286,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
   padding:calc(var(--safe-top) + 8px) calc(var(--safe-r) + 8px) calc(var(--safe-bot) + 8px) calc(var(--safe-l) + 8px);
   background:rgba(3,8,16,.66);
   -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
-  overscroll-behavior:contain;touch-action:none;
+  overscroll-behavior:contain;touch-action:pinch-zoom;   /* ikke none: er siden zoomet inn, kan lukkeknappen være utenfor skjermen, og da må en kunne knipe ut */
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tm.on{display:flex}
 .tm-w{position:relative;width:100%;max-width:760px;max-height:100%;
@@ -305,7 +305,7 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--safe-to
   -webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .tm-x:active{background:rgba(255,255,255,.13)}
 .tm-x svg{width:18px;height:18px}
-.tm-g{position:relative;width:100%;touch-action:none}
+.tm-g{position:relative;width:100%;touch-action:pinch-zoom}
 .tm-g svg{display:block;width:100%;height:auto}
 .tm-st{display:flex;align-items:center;justify-content:center;min-height:200px;padding:0 12px;
   font:400 11px/1.5 var(--m);color:var(--t3);text-align:center}
@@ -360,7 +360,7 @@ label.ex-r{flex-wrap:nowrap;align-items:flex-start}
 label.ex-r input{margin:2px 0 0;flex:none}
 label.ex-r>span{flex:1;min-width:0}
 .ex-n{display:block;font:400 9px/1.3 var(--m);color:var(--t3)}
-.ex select{background:transparent;color:var(--t2);border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:4px 6px;font:inherit}
+.ex select{background:transparent;color:var(--t2);border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:4px 6px;font:inherit;font-size:16px}
 .ex .cfc{margin-top:.2rem}
 .ex-st{font:400 10px/1.5 var(--m);color:var(--t3);white-space:pre-wrap}
 .ex-st:empty{display:none}
@@ -753,7 +753,7 @@ label.ex-r>span{flex:1;min-width:0}
       <div class="cfh">Finn på
         <a href="https://my.homey.app" target="_blank" rel="noopener"
            style="color:#60a5fa;text-decoration:none">my.homey.app</a>
-        → Innstillinger → API Keys → Opprett ny med <em>Vis enheter</em>, <em>Vis variabler</em> og <em>Vis logger</em> (under «Logger»; den siste gir trendgrafene historikk bakover og trengs til eksport). Bare lesetilganger – dashbordet skal ikke kunne skrive.
+        → Innstillinger → API Keys → Opprett ny med <em>Vis enheter</em> og <em>Vis variabler</em>. Bare lesetilganger – dashbordet skal ikke kunne skrive. <em>Vis logger</em> gir også historikken til alle andre enheter i huset, og trengs bare til «Innsikt» i eksporten.
       </div>
       <button class="cfc" id="cfc" type="button">Koble til</button>
       <button class="cfc cfg0" id="cfg0" type="button">Glem nøkkelen på denne enheten</button>
@@ -773,7 +773,7 @@ if (window.top !== window.self) { document.documentElement.textContent = ''; thr
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 71;   // v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
+const APP_VERSION = 72;   // v72: termisk effekt når en kald tank lades, brønnprognosen uten kalde målinger, og vekking i Safari. v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
                           // v70: rettelser etter gjennomgang 4.
                           // v69 (22.12.2026): COP for tappevann og total SCOP mot forventet, tydelig prognose for brønnvæsken, statusteksten
                           // ved feil vises, og hentingen stopper ikke opp når Nibe Live har stått.
@@ -965,7 +965,15 @@ function thermalKW(n){
   if(sup==null || ret==null) return null;
   const dT = sup - ret, el = n.bt12 != null && n.elAdd > 0 ? n.elAdd / 1000 : 0;
   if(!(dT > 0.2)) return el;           // kondensatoren gir ingen målbar varme
-  return f * K_WATER * dT + el;
+  return Math.min(f * K_WATER * dT, vvTak(n)) + el;
+}
+// v72: når en kald tank lades med lav flow, viser flow × ΔT 13–33 % for mye mot pumpas egen energilogg (målt 22.12.2026, årsaken er
+// ikke funnet). Da er høyeste mulige varme strømmen til kompressoren pluss det brønnen gir (GP2 og BT10 − BT11), i kW.
+// Samme regel i nibe_kjerne (vvTak) og nibe_bronn (evTak). Endres den ett sted, endres den alle tre.
+function vvTak(n){
+  const dB = n.brineIn - n.brineOt;
+  return erVV(n.prio) && n.flow < 4.5 && n.pwr != null && n.srcPct > 0 && n.brineIn != null && n.brineOt != null && dB >= 1
+    ? Math.max(0, n.pwr - (n.elAdd || 0)) / 1000 + 0.005 * n.srcPct * 4.06 * dB : Infinity;
 }
 
 // Reserve når flowmåler eller givere mangler: gammelt estimat.
@@ -1103,8 +1111,8 @@ const trSn    = a => { let s = 0, n = 0; for (const v of a) if (v != null && isF
 const trDiff  = (a, b) => (a != null && b != null) ? a - b : null;
 const trPos   = v => (v != null && v > 0) ? v : null;          // COP 0 = ingen data
 const trPst   = v => (v == null ? null : v * 100);
-const trTankSn = r => trSn(TANKK.map(k => r[k]));
-const trDhwSn  = r => trSn(DHWK.map(k => r[k]));
+const trTankSn = r => TANKK.every(k => r[k] != null) ? trSn(TANKK.map(k => r[k])) : null;      // som flisene: mangler en føler, vises ikke snittet
+const trDhwSn  = r => r.bt7 != null && r.bt6 != null ? trSn(DHWK.map(k => r[k])) : null;
 // Flow i kuldebæreren: fra energibalansen (snitt over minuttene i timen),
 // ellers anslått fra GP2 – som i brønnpanelet
 const trFlowW  = r => r.flowW != null ? r.flowW : wellFlowEst(r);
@@ -1639,7 +1647,7 @@ function trDognData(linjer, t0, nu){
     for (const [d, e] of Object.entries(utvCache.e)) if (Array.isArray(e) && mulig(e)) pts.push({ t: origo + (+d) * 86400000, e });
   const f = (typeof trtFit !== 'undefined' && trtFit && trtFit.ok && wellKvalitet(trtFit).ok) ? trtFit : null;
   if (f && origo != null && trtData) {
-    const tf = origo + (f.days + Math.round((trtData.base - origo) / 86400000)) * 86400000;
+    const tf = origo + (trtData.q.length / 96 + Math.round((trtData.base - origo) / 86400000)) * 86400000;       // hele vinduet, som i wellUtvSVG
     if (!pts.some(p => Math.abs(p.t - tf) < 0.05 * 86400000)) pts.push({ t: tf, e: trFitE(f) });
   }
   pts.sort((p, q) => p.t - q.t);
@@ -2103,8 +2111,8 @@ function buildSvg(temps, nibe) {
   s+=`<text x="${vpX+vpW/2}" y="${vpY+vpH-37}" text-anchor="middle" font-size="16" font-family="DM Mono,monospace" fill="${gmCol}" opacity=".9">${gmStr}</text>`;
 
   // Mode at bottom
-  const mStr = isHeat?'VARME':isDHW?'VARMTVANN':pwr>0.2?'DRIFT':nibe.pwr==null?'UKJENT':'STANSET';
-  const mCol = isHeat?'#22c55e':isDHW?'#f59e0b':pwr>0.2?'#60a5fa':'#5eead4';  // STANSET = same teal as GM
+  const mStr = isHeat?'VARME':isDHW?'VARMTVANN':pwr>0.2?'DRIFT':nibe.pwr==null?'UKJENT':starterIkke()?'STARTER IKKE':'STANSET';
+  const mCol = isHeat?'#22c55e':isDHW?'#f59e0b':pwr>0.2?'#60a5fa':starterIkke()?'#fbbf24':'#5eead4';  // STANSET = same teal as GM
   s+=`<text x="${vpX+vpW/2}" y="${vpY+vpH-12}" text-anchor="middle" font-size="13" font-family="Syne,sans-serif" fill="${mCol}" font-weight="600" letter-spacing="1" opacity=".95">${mStr}</text>`;
   s+=`<rect x="${vpX}" y="${vpY}" width="${vpW}" height="${vpH}" rx="14" fill="url(#ss)" opacity=".38"/>`;
   s+=`<rect id="svgHzHit" x="${vpX+8}" y="${vpY+vpH-97}" width="${vpW-16}" height="22" fill="transparent" style="cursor:pointer"/>`;                 // etter glanslaget, ellers tar det trykket
@@ -2358,8 +2366,10 @@ function renderPanels(temps, nibe) {
   const pwr=(nibe.pwr??0)/1000;
   const isHeat=pwr>0.2 && erVarme(nibe.prio);
   const isDHW =pwr>0.2 && erVV(nibe.prio);
-  document.getElementById('vMod').textContent =
-    isHeat?'Varmeproduksjon':isDHW?'Tappevannsproduksjon':pwr>0.2?'Drift':nibe.pwr==null?'–':'Avslått';
+  const stopp = pwr<=0.2 && nibe.pwr!=null && starterIkke(), vMod = document.getElementById('vMod');
+  vMod.textContent =
+    isHeat?'Varmeproduksjon':isDHW?'Tappevannsproduksjon':pwr>0.2?'Drift':nibe.pwr==null?'–':stopp?'Starter ikke':'Avslått';
+  vMod.style.color = stopp ? '#fbbf24' : '';
 
   // Brine
   const fmtT=(v,id)=>{document.getElementById(id).innerHTML=v!=null
@@ -2899,7 +2909,8 @@ const savCfg=(i,k)=>{
 const lodCfg=()=>{const i=lv('hid'),k=lv('hkey');if(i)document.getElementById('hid').value=i;if(k)document.getElementById('hkey').value=k;_cfgLagret.ls=!!(i&&k)};
 // Reserve: mangler noe i feltene etter lodCfg, hentes det fra IndexedDB og skrives tilbake til localStorage.
 async function lodCfgDb(){
-  const c=await cfgDbLes(); if(!c||!c.hid||!c.hkey) { visCfgStatus(); return false; }
+  const nr=_tilkNr, c=await cfgDbLes();
+  if(nr!==_tilkNr||!c||!c.hid||!c.hkey) { visCfgStatus(); return false; }      // nøkkelen ble glemt mens lageret svarte sent: ikke legg den tilbake
   _cfgLagret.db=true; _cfgLagret.dbI=c.hid; _cfgLagret.dbK=c.hkey;
   const hi=document.getElementById('hid'), hk=document.getElementById('hkey');
   let fylt=false;
@@ -3030,7 +3041,7 @@ function buildSCOPChart(maalt){
     const mid=new Date(tMin); mid.setHours(0,0,0,0); mid.setDate(mid.getDate()+1);
     while(mid.getTime()<=tMax+3600000){
       const x=px(mid.getTime());
-      if(x>=PL+8 && x<=W-PR-8)
+      if(x>=PL+8 && x<=W-(spanDays > 366 ? 24 : PR+8))
         cand.push({x, d: longSpan ? `${mid.getDate()}.${mid.getMonth()+1}${spanDays > 366 ? '.' + String(mid.getFullYear()).slice(2) : ''}`
                                   : String(mid.getDate())});
       mid.setDate(mid.getDate()+1);
@@ -3600,7 +3611,11 @@ function cfgSkuff(aapen){
 }
 // Uten tidsgrense kan et svar som uteblir, stanse all videre henting
 const HENT_MAKS = 30000;
-const hentUrl = (url, valg, maks) => fetch(url, { ...valg, signal: AbortSignal.timeout ? AbortSignal.timeout(maks || HENT_MAKS) : undefined });
+const hentUrl = (url, valg, maks, signal) => fetch(url, { ...valg, signal: signal || (AbortSignal.timeout ? AbortSignal.timeout(maks || HENT_MAKS) : undefined) });
+// Safari: en forespørsel som var i gang da appen ble lagt bort, får kanskje aldri svar, og den første rett etter vekking kan henge i 20–40 s
+// (developer.apple.com/forums/thread/771127). Runden avbrytes derfor når siden skjules, og første forsøk med gamle tall får bare 8 s.
+// Ikke AbortSignal.any: Safari 18–26 kan rydde det bort mens forespørselen går, og da forsvinner tidsgrensen.
+let _runde = new AbortController();
 const nlLU = new Map();                                // «enhet/capability» → lastUpdated sist sett
 const tidMs = x => x == null ? 0 : (typeof x === 'number' ? x : (Date.parse(x) || 0));
 // Nyeste lastUpdated blant Nibe Live-verdiene som er nye siden forrige henting (0 = ingen).
@@ -3626,8 +3641,8 @@ function tregIder(){
 }
 // Feil i klartekst. Nettleserens egne tekster er på engelsk
 function feilTekst(e){
-  if (e.name === 'TimeoutError') return 'Homey svarte ikke innen 30 sekunder';
-  if (e instanceof SyntaxError) return 'Homey svarte med noe uventet';
+  if (e.name === 'TimeoutError' || e.name === 'AbortError') return 'Homey svarte ikke i tide';     // Safari sier AbortError også når tiden er ute
+  if (e.name === 'SyntaxError') return 'Homey svarte med noe uventet';                              // i Safari er dette en DOMException, ikke instanceof SyntaxError
   if (e instanceof TypeError) return 'får ikke kontakt med Homey';
   return e.message;
 }
@@ -3637,9 +3652,10 @@ async function hentEnheter(base, key, bareRaske){
     const feil = { 401: '401 – API Key ugyldig', 403: '403 – Mangler rettigheter' }[r.status];
     if (feil) throw Object.assign(new Error(feil), { status: r.status });
   };
-  const naa = Date.now();
+  const naa = Date.now(), runde = _runde = new AbortController(), frist = AbortSignal.timeout && AbortSignal.timeout(okT && !_failCount && naa - okT > BORTE_MS ? 8000 : HENT_MAKS);
+  if (frist) frist.addEventListener('abort', () => runde.abort(frist.reason));
   if (!devCache.size || naa - devListeT > LISTE_MS) {
-    const r = await hentUrl(`${base}/api/manager/devices/device`, H);
+    const r = await hentUrl(`${base}/api/manager/devices/device`, H, 0, runde.signal);
     sjekk(r); if (!r.ok) throw new Error('HTTP ' + r.status);
     devCache = new Map(Object.values(await r.json()).map(d => [d.id, d]));
     devListeT = tregT = naa;
@@ -3648,7 +3664,7 @@ async function hentEnheter(base, key, bareRaske){
   const treg = !bareRaske && naa - tregT >= TREG_MS;
   const ider = Object.values(NIBE_ID).concat(treg ? tregIder() : []);
   const svar = await Promise.all(ider.map(async id => {
-    const r = await hentUrl(`${base}/api/manager/devices/device/${id}`, H);
+    const r = await hentUrl(`${base}/api/manager/devices/device/${id}`, H, 0, runde.signal);
     sjekk(r);
     if (r.status === 404) return null;            // borte (slettet eller paret på nytt): hele lista neste runde
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -3883,11 +3899,11 @@ async function doFetch(ny) {                         // ny: «Koble til» eller 
       if(_kobler) cfgSkuff(false);
       _kobler=false;
     }
-    visStatus();
+    visFersk();                                                              // også nedtoningen, så nye tall ikke står grå i ett sekund
     if(!document.hidden) planlegg(t.vent, t.sjekk);
 
   } catch(e) {
-    if(tilkNr!==_tilkNr) return;
+    if(tilkNr!==_tilkNr||document.hidden) return;                            // avbrutt fordi appen ble lagt bort: ny runde når den vekkes
     if(_tilkFor){                                                           // den nye tilkoblingen virket ikke: fortsett med den som virket
       _tilk=_tilkFor; _tilkFor=null; _kobler=false; nyTilkobling();
       errEl.style.display='block'; errEl.textContent=(e.status===401||e.status===403?'Homey godtok ikke den nye nøkkelen (':'Fikk ikke kontakt med den nye tilkoblingen (')+feilTekst(e)+'). Appen bruker fortsatt den forrige.';
@@ -3929,7 +3945,7 @@ for (const [id, f] of [['vht', () => tVh()], ['ext', tEx], ['cft', tCfg], ['cfc'
 // Én tidtaker (planlegg) styrer hentingen. Skjult side: ingenting hentes.
 // Synlig igjen: henter med en gang, og takten fortsetter derfra.
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){clearTimeout(_neste);_neste=null;_nesteSjekk=false;}
+  if(document.hidden){clearTimeout(_neste);_neste=null;_nesteSjekk=false;_runde.abort();}
   else { _failCount=0; visFersk(); doFetch(); nyVersjon(); }
 },{passive:true});
 // Ny versjon: appen på hjemskjermen kan ligge i dvale i dagevis og fortsette med den gamle fila. Når den vekkes, spørres det høyst
@@ -3941,9 +3957,9 @@ async function nyVersjon(){
   try{
     const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});
     const ny=Date.parse(r.headers.get('last-modified')), her=Date.parse(document.lastModified);
-    const opptatt=document.hidden||trApen||/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName);
+    const opptatt=document.hidden||trApen||!eksportTatt||_tilk&&!(_cfgLagret.ls||_cfgLagret.db)||/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName);
     if(r.ok&&ny>her+60000&&!opptatt) location.reload(); else if(opptatt) verT=0;         // opptatt: prøves neste gang appen vekkes
-  }catch(_){}
+  }catch(_){ verT=0; }
 }
 window.addEventListener('online',()=>{_failCount=0;if(!document.hidden)doFetch();},{passive:true});
 window.addEventListener('pagehide',()=>savH(),{passive:true});
@@ -4227,7 +4243,7 @@ async function fetchHelse(base, key){
     }
   } catch (e) {                                       // nettfeil vises allerede øverst; prøv igjen neste runde
     if (e.status === 401 || e.status === 403) helseFeil = 'API-nøkkelen mangler tilgangen «Vis variabler», så varsler og historikk vises ikke';
-    else if (e instanceof SyntaxError) helseFeil = 'Kunne ikke lese «' + STATUS_VAR + '» fra Homey';
+    else if (e.name === 'SyntaxError') helseFeil = 'Kunne ikke lese «' + STATUS_VAR + '» fra Homey';
     else if (!_feil && Date.now() - helseHentet > HELSE_GAMMEL) helseFeil = 'Fikk ikke hentet varslene fra Homey (' + feilTekst(e) + '). Prøver igjen';
   }
   visHelse();
@@ -4254,6 +4270,8 @@ function alarmInfo(tekst, varte){                      // varte i ms
   const lenge = k[3] && varte > k[3].timer * 3600000 ? k[3] : null;
   return { kode, nivaa: lenge ? lenge.nivaa : k[0], hva: k[1], raad: lenge ? lenge.raad : k[2] };
 }
+// Kompressoren er meldt på, men står på 0 Hz. Regelen (15 min) ligger i nibe_kjerne, så skissen, driftsmodus og varsellinja sier det samme
+const starterIkke = () => !!helseData && helseHentet - helseData.t <= HELSE_GAMMEL && Array.isArray(helseData.varsler) && helseData.varsler.includes('kompressor');
 // [alvor, tekst] – alvor 'alarm' (pumpen), 'info' (kjent og ufarlig) eller 'feil' (data eller script)
 function helseProblemer(nu){
   const ut = [], d = helseData;
@@ -4570,7 +4588,9 @@ const WELL = {
   // 4 °C, der tettheten er størst, og HXi-35 blir tyktflytende. T_fyll regnes fra modellen med T₀ = kald.Tref
   // (stillstandene gir 8,96–9,01 °C). Terskelen er valgt fra en profil 4,5–6,5 °C på eksportene 18.11, 25.11
   // og 26.11: 5,5 °C ga lavest prognosefeil (tester/bronn_v62_prof.js). Endres T₀ mer enn ≈ 0,3 K, oppdater Tref.
-  kald: { T: 5.5, Tref: 9.0 },
+  // k og vekt (v72): forhåndsverdi, målt i desember 2026. Uten kalde målinger i vinduet (juni–november) er leddet ellers fritt, og prognosen
+  // kunne bli 4–6 °C for kald. Med en vanlig vinter i vinduet bestemmer målingene (ca. 95 % i desember 2026).
+  kald: { T: 5.5, Tref: 9.0, k: 0.0125, vekt: 2000 },
   // v64: høyst så mange arkivperioder (nyeste først) i tilpasningen, så regnetiden ikke vokser med årene.
   // Hver periode gir to parametre og en egen simulering (≈ 10 døgn ≈ +10 % tid).
   maksSeg: 6,
@@ -4851,11 +4871,12 @@ function* wellFitSteg(d, forrige, valg){
     X.forEach((r, n) => { for (let a = 0; a < P; a++) { if (!r[a]) continue; Xty[a] += r[a] * y[n];
       for (let c = 0; c < P; c++) XtX[a][c] += r[a] * r[c]; } });
     if (!X.some(r => r[3] !== 0)) XtX[3][3] += 1e-9;   // bare stillstand: intet kortslutningsledd
-    for (let a = 4; a < P; a++) XtX[a][a] += 1e-9;      // arkivperioder med lite drift, og kald brønn når det aldri er kaldt nok
+    for (let a = 4; a < kK; a++) XtX[a][a] += 1e-9;      // arkivperioder med lite drift
+    XtX[kK][kK] += W.kald.vekt; Xty[kK] += W.kald.vekt * W.kald.k;   // kald brønn: uten nok kalde punkt gjelder forhåndsverdien
     segs.forEach((sg, s) => { if (sg.fastQ != null) XtX[kQ(s)][kQ(s)] += 1; });   // låst: tom kolonne, β = 0
     const beta = wellSolve(XtX, Xty);
     if (!beta) return null;
-    let rss = 0; X.forEach((r, n) => { rss += (y[n] - r.reduce((s, v, a) => s + v * beta[a], 0)) ** 2; });
+    let rss = W.kald.vekt * (beta[kK] - W.kald.k) ** 2; X.forEach((r, n) => { rss += (y[n] - r.reduce((s, v, a) => s + v * beta[a], 0)) ** 2; });
     return { lam, R2, beta, rss, X, y, XtX, g: g0, xk: xk0, H: Hf0, D: Ds[0], Ds, meta };
   }
 
@@ -5314,8 +5335,7 @@ function kapasitetGrupper(stabil, kw){
 function kapasitetSVG(a, kw){
   const Wd = 380, Hd = 184, PL = 24, PR = 8, PT = 20, PB = 36, mono = 'font-family="DM Mono,monospace"';
   if (!a.stabil.length) return '';
-  const grupper = kapasitetGrupper(a.stabil, kw), nyest = Math.max(...a.stabil.map(r => r.t));
-  const nye = a.stabil.filter(r => nyest - r.t <= KAP_NYE * 86400000);
+  const grupper = kapasitetGrupper(a.stabil, kw), nye = a.stabil.filter(r => Date.now() - r.t <= KAP_NYE * 86400000);
   const xmax = Math.max(4, Math.ceil(Math.max(...a.stabil.map(r => kw(r.q))) + 0.5));
   const ys = grupper.flatMap(g => [g.lo, g.hi]).concat(nye.map(r => r.tf));
   const ybot = Math.min(...ys, a.kurve ? kapasitetNivaa(a, xmax * 1000 / WELL.L) : 99) - 0.3;
@@ -5343,7 +5363,7 @@ function kapasitetSVG(a, kw){
   const fk = (farge, tegn, t) => `<span><span style="color:${farge}">${tegn}</span> ${t}</span>`;
   return s + `<div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:2px;font:400 8.5px/1.4 var(--m);color:var(--t3)">` +
     fk('#7dd3fc', '●', 'median per 0,5 kW') + fk('#7dd3fc', '○', 'under 3 målinger') + fk('rgba(125,211,252,.45)', '▮', '25–75 %') +
-    fk('rgba(125,211,252,.7)', '•', 'siste ' + KAP_NYE + ' døgn') + fk('#fdba74', '━', 'beregnet nivå') + `<span>${a.stabil.length} målinger</span></div>`;
+    (nye.length ? fk('rgba(125,211,252,.7)', '•', 'siste ' + KAP_NYE + ' døgn') : '') + fk('#fdba74', '━', 'beregnet nivå') + `<span>${a.stabil.length} måling${a.stabil.length === 1 ? "" : "er"}</span></div>`;
 }
 
 function arkivSeg(){
@@ -5782,6 +5802,7 @@ function buildWellPanel(){
             if (trtFit && trtFit.ok && wellKvalitet(trtFit).ok) wellLagreSiste(trtFit); }
       catch (e) { trtFit = { ok: false, why: 'beregningsfeil' }; }
       wellBusy = false; buildWellPanel();
+      if (trApen && trApen.def && trApen.def.kilde === 'dogn') trLast(trApen);
       if (typeof buildBrineChart === 'function') buildBrineChart();   // bruk målt Rb
     }, 30);
   } else if (trtData && trtFit && trtFit.ok && !wellBusy && !treffBusy && trtFit.days >= TREFF.minDager &&
@@ -5820,6 +5841,7 @@ function buildWellPanel(){
     const trengs = WELL.minBins * 4;                  // gyldige kvarter
     status = dg < WELL.minDays
       ? `Samler data: ${kom(dg, 1)} av ${kom(WELL.minDays, 1)} døgn · ${np} målepunkt`
+      : trtFit ? `For få gyldige målepunkt: ${trtFit.n || 0} av ${trengs} · ${kom(dg, 1)} døgn`
       : np >= trengs ? `Regner … · ${np} målepunkt · ${kom(dg, 1)} døgn`
       : `Samler målepunkt: ${np} av ${trengs} · ${kom(dg, 1)} døgn`;
   }
@@ -6036,7 +6058,9 @@ async function exInnsikt(t, resValg){
   }
   return ut;
 }
+let eksportTatt = true;                                // false fra «Hent data» til resultatet er lastet ned eller kopiert
 async function eksportHent(){
+  eksportTatt = false;
   const st = document.getElementById('exSt'), btn = document.getElementById('exHent');
   const kop = document.getElementById('exKop'), last = document.getElementById('exLast');
   kop.disabled = last.disabled = btn.disabled = true; eksportTekst = null;
@@ -6063,7 +6087,7 @@ async function eksportHent(){
     }
     st.textContent = l.join('\n');
     kop.disabled = last.disabled = false;
-  } catch (e) { st.textContent = '⚠️ ' + feilTekst(e); }
+  } catch (e) { eksportTatt = true; st.textContent = '⚠️ ' + feilTekst(e); }
   btn.disabled = false;
 }
 function exKopierGammel(){
@@ -6076,6 +6100,7 @@ function exKopierGammel(){
 }
 function eksportKopier(){
   if (!eksportTekst) return;
+  eksportTatt = true;
   const st = document.getElementById('exSt');
   const ferdig = ok => { st.textContent += ok ? '\n✅ Kopiert – lim inn i chatten'
                                                : '\n⚠️ Kopiering ble blokkert – bruk «Last ned»'; };
@@ -6085,14 +6110,17 @@ function eksportKopier(){
 }
 function eksportLastNed(){
   if (!eksportTekst) return;
+  eksportTatt = true;
   const navn = 'nibe-eksport-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
   // v63: på iPhone (hjemskjerm) navigerte blob-lenken bort fra appen, som så ble lastet på nytt.
   // Delingsarket lar deg lagre i Filer eller sende rett til Claude uten å forlate siden.
   try {
     const fil = new File([eksportTekst], navn, { type: 'application/json' });
     if (navigator.canShare && navigator.share && navigator.canShare({ files: [fil] })) {
-      navigator.share({ files: [fil], title: navn }).catch(e => {
-        if (e && e.name !== 'AbortError') eksportBlob(navn);
+      navigator.share({ files: [fil] }).catch(e => {
+        if (!e || e.name === 'AbortError' || e.name === 'InvalidStateError') return;                   // avbrutt, eller delingsarket er alt på vei opp
+        if (navigator.standalone) document.getElementById('exSt').textContent += '\n⚠️ Deling virket ikke – bruk «Kopier»';   // nedlasting på hjemskjermen gir en side uten vei tilbake
+        else eksportBlob(navn);
       });
       return;
     }
@@ -6319,7 +6347,7 @@ function eaCop(b){
   // Enkeltdøgn spriker, så i lange perioder tegnes kurvene for de siste sju døgnene samlet. Forventet krever minst fire døgn med verdi
   const siste7 = (a, x) => a.filter(y => y.x <= x.x && y.x > x.x - 7);
   const kurve = lang ? vis.map(x => { const u = siste7(q, x); return { x: x.x, f: u.length < 4 ? NaN : eaSum(u, y => y.kwh) / eaSum(u, y => y.fEl) }; }) : vis;
-  const lo = vis[0].x - 0.2, hi = vis[vis.length - 1].x + 0.2, alle = vis.map(x => x.c).concat(kurve.map(x => x.f)).filter(Number.isFinite), xt = [], steg = Math.max(1, Math.round((hi - lo) / 7));
+  const lo = vis[0].x - 0.2, hi = vis[vis.length - 1].x + 0.2, alle = vis.map(x => x.c).concat(kurve.flatMap(x => [x.f * (1 - band / 100), x.f * (1 + band / 100)])).filter(Number.isFinite), xt = [], steg = Math.max(1, Math.round((hi - lo) / 7));
   const midt = timer ? 0 : 0.5;                          // døgnpunktene står midt på døgnet
   for (let n = Math.ceil(lo - midt); n + midt <= hi; n += steg) xt.push([n + midt, eaDato(n)]);
   const o = eaRamme(g, 170, { lo: Math.min(...alle) * .95, hi: Math.max(...alle) * 1.05 }, { lo, hi }, xt, K.navn, `Målt og forventet ${K.navn}`);
