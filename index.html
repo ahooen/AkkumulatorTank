@@ -15,7 +15,7 @@
 <meta name="referrer" content="no-referrer"/>
 <!-- Sikkerhet (v66): bare scriptet i denne fila får kjøre, og siden kan bare hente data fra Homey-skyen og sin egen adresse. sha256 er fingeravtrykket av
      scriptet. Endres én bokstav i det, må fingeravtrykket regnes ut på nytt med «node verktoy/csp.mjs», ellers stopper appen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6RC35Cns89Is6cKzVi83SwSRfIynYGUhxZR9Wg2wsRQ='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u+6Aj0Az1y+ykqwENHgzT/cBEs5eWS95M4M4H2g9QWE='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
 <style>
 @font-face{font-family:'DM Mono';font-weight:300;font-display:swap;src:url(fonts/dm-mono-300.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:400;font-display:swap;src:url(fonts/dm-mono-400.woff2) format('woff2')}
@@ -687,6 +687,10 @@ label.ex-r>span{flex:1;min-width:0}
       <div class="cfb" id="ea-bro" data-eab="bro"><div></div></div>
     </div>
     <div class="cfg">
+      <button class="cft" type="button" data-fane="bat" aria-expanded="false" aria-controls="ea-bat"><span>🔋 Energibrønn · som batteri</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="cfb" id="ea-bat" data-eab="bat"><div></div></div>
+    </div>
+    <div class="cfg">
       <button class="cft" type="button" data-fane="spa" aria-expanded="false" aria-controls="ea-spa"><span>💰 Spart mot gammel varmepumpe</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="cfb" id="ea-spa" data-eab="spa"><div></div></div>
     </div>
@@ -773,7 +777,7 @@ if (window.top !== window.self) { document.documentElement.textContent = ''; thr
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 73;   // v73: besparelsen gjelder både romvarme og tappevann. v72: termisk effekt når en kald tank lades, brønnprognosen uten kalde målinger, og vekking i Safari. v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
+const APP_VERSION = 74;   // v74: brønnen som batteri, og anslag for nytt grunnvann. v73: besparelsen gjelder både romvarme og tappevann. v72: termisk effekt når en kald tank lades, brønnprognosen uten kalde målinger, og vekking i Safari. v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
                           // v70: rettelser etter gjennomgang 4.
                           // v69 (22.12.2026): COP for tappevann og total SCOP mot forventet, tydelig prognose for brønnvæsken, statusteksten
                           // ved feil vises, og hentingen stopper ikke opp når Nibe Live har stått.
@@ -1062,7 +1066,7 @@ const dc = (c,a) => { const m=c.match(/\d+/g).map(Number); return `rgb(${Math.ma
 // TREND – btt(el, tittel, id, enhet): langt trykk → trendvindu
 // ═══════════════════════════════════════════
 // Langt trykk (450 ms) på en verdi åpner et vindu over nesten hele bredden
-// med timesverdier for siste 7 døgn. X øverst til høyre (eller Esc) lukker.
+// med timesverdier for siste 7 døgn (brønnen som batteri: siste måned). X øverst til høyre (eller Esc) lukker.
 // Høyreklikk åpner det samme på PC. Berøring i grafen viser tid og verdi.
 //
 // Kilder per time, i prioritert rekkefølge:
@@ -1204,6 +1208,10 @@ const TRS = {
   t0w:   { kilde: 'dogn', f: e => e[4], d: 1, enh: '°C' },
   ratio: { kilde: 'dogn', f: e => e[0] == null ? null : e[0] / WELLX.lamPrior, d: 2, enh: '×' },
   qMean: { kilde: 'dogn', f: e => e[7], d: 1, enh: 'W/m' },
+  // Brønnen som batteri (v74): siste måned, se BR_SERIE
+  batNiva: { kilde: 'bat', d: 0, enh: '%' }, batKwh: { kilde: 'bat', d: 1, enh: 'kWh' }, batLad: { kilde: 'bat', d: 1, enh: 'kW' },
+  batMnd: { kilde: 'bat', d: 1, enh: 'kW' }, batHvile: { kilde: 'bat', d: 0, enh: '%' },
+  batTilsig: { kilde: 'dogn', f: e => e[0] == null ? null : brTilsig({ lambda: e[0] }), d: 0, enh: 'l/t' },
 };
 // Temperaturkortene i brønnen: upåvirket og ved hullet nå på tre dyp
 ['zTop', 'zMid', 'zBot'].forEach((z, i) => {
@@ -1325,6 +1333,7 @@ function trTegn(){
 function trTomTekst(D, def){
   if (D.oppl === 'k') return 'Ingen målinger i drift siste 7 døgn';
   if (def && def.sone && D.logg) return 'Ingen timesverdier ennå – krever nibe_kjerne i Homey';
+  if (D.oppl === 'b') return 'Vises når brønnens egenskaper er regnet ut';
   if (D.oppl === 'd') return 'Ingen pålitelige døgnestimat siste 7 døgn';
   return D.logg ? 'Ingen timesverdier for denne verdien ennå' : 'Venter på timesverdier fra nibe_kjerne i Homey';
 }
@@ -1341,6 +1350,7 @@ function trFmt(v, d){ const s = kom(v, d); return /^-0(,0*)?$/.test(s) ? s.slice
 const trTo = x => String(x).padStart(2, '0');
 function trTid(t, oppl){
   if (oppl === 'd') { const d = new Date(t); return `${TR_DAG[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`; }
+  if (oppl === 'b') { const d = new Date(t); return `${TR_DAG[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}. kl. ${trTo(d.getHours())}`; }
   const h = new Date(Math.floor(t / 3600000) * 3600000), h2 = new Date(h.getTime() + 3600000);
   return `${TR_DAG[h.getDay()]} ${h.getDate()}. kl. ${trTo(h.getHours())}–${trTo(h2.getHours())}`;
 }
@@ -1355,7 +1365,7 @@ function trStatTekst(D, def){
   else s = (ls.length > 1 && l.navn ? l.navn + ': ' : '') + `min ${trFmt(Math.min(...v), def.d)} · snitt ${trFmt(trSn(v), def.d)} · maks ${trFmt(Math.max(...v), def.d)}${enh}`;
   const forste = Math.min(...ls.map(x => x.pts[0].t));
   if (D.oppl === 'd') s += ` · ${l.pts.length} døgnestimat`;
-  else if (forste > D.t0 + 3 * 3600000) s += ' · fra ' + trFra(forste);
+  else if (forste > D.t0 + (D.oppl === 'b' ? 48 : 3) * 3600000) s += ' · fra ' + trFra(forste);
   if (D.logg && D.loggSist && D.t1 - D.loggSist > 20 * 60000) s = '⚠️ nibe_kjerne (trend) sist kjørt ' + trFra(D.loggSist) + ' · ' + s;
   return s;
 }
@@ -1394,6 +1404,7 @@ function trNaaTekst(a){
   try {
     if (def.kilde === 'kjole') { const kv = kjoleVerdier(nibe_last); v = kv ? kv[id] : null; }
     else if (def.kilde === 'dogn') { const e = trFitE(wellVist); v = e ? f(e) : null; }
+    else if (def.kilde === 'bat') { const l = a.data && a.data.linjer[0].pts; v = l && l.length ? l[l.length - 1].v : null; }
     else v = f(trLiveRec());
   } catch (_) { v = null; }
   const tekst = v != null && isFinite(v) ? trFmt(v, def.d) + (def.enh ? `<small>${def.enh}</small>` : '') : '–';
@@ -1552,6 +1563,7 @@ async function trData(id, medIns){
   const linjer = def.linjer || [{ navn: '', f: def.f }];
   if (def.kilde === 'kjole') return trKjoleData(id, t0, nu, await trKjoleLogg());
   if (def.kilde === 'dogn') return trDognData(linjer, t0, nu);
+  if (def.kilde === 'bat') return trBatData(id);
   const t = trTilk();
   const L = await trHentLogg(t);
   const timer = trLoggTimer(L, nu);
@@ -1705,13 +1717,15 @@ function trSVG(D, W, H, def){
   }
   // Midnatt (lokal tid; setDate tåler sommertid)
   const mid = [];
-  { const m = new Date(t0); m.setHours(24, 0, 0, 0); while (m.getTime() < t1) { mid.push(m.getTime()); m.setDate(m.getDate() + 1); } }
+  { const m = new Date(t0); m.setHours(24, 0, 0, 0); while (m.getTime() < t1) { if (D.oppl !== 'b' || m.getDay() === 1) mid.push(m.getTime()); m.setDate(m.getDate() + 1); } }
   for (const t of mid) s += `<line x1="${f1(px(t))}" y1="${PT}" x2="${f1(px(t))}" y2="${PT + pH + 4}" stroke="rgba(255,255,255,.14)"/>`;
   // Ukedag og dato midt i hvert døgn. Fra høyre (i dag) og mot venstre, så
   // en smal bit av et døgn i kanten aldri skyver ut de hele døgnene.
   const gr = [t0, ...mid, t1];
   let forrigeX = Infinity;
-  for (let i = gr.length - 2; i >= 0; i--) {
+  // En hel måned: strek og dato ved hver mandag
+  if (D.oppl === 'b') for (const t of mid) { const d = new Date(t), x = px(t); if (x > PL + 14 && x < W - 18) s += `<text x="${f1(x)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.5)">${d.getDate()}.${d.getMonth() + 1}.</text>`; }
+  else for (let i = gr.length - 2; i >= 0; i--) {
     const xa = px(gr[i]), xb = px(gr[i + 1]);
     const dd = new Date((gr[i] + gr[i + 1]) / 2);
     const tekst = pW / 7 >= 40 ? `${TR_DAG[dd.getDay()]} ${dd.getDate()}.` : TR_DAG[dd.getDay()];   // smal skjerm: bare ukedag
@@ -1756,7 +1770,7 @@ function trScrub(svg, g){
   if (!svg) return;
   const K = svg.querySelector('.tm-k'), Kl = svg.querySelector('.tm-kl'), Kr = svg.querySelector('.tm-kr'), Kt = svg.querySelector('.tm-kt');
   const Kp = [...svg.querySelectorAll('.tm-kp')];
-  const halv = g.oppl === 'd' ? 0.6 * 86400000 : 0.75 * 3600000;
+  const halv = g.oppl === 'd' || g.oppl === 'b' ? 0.6 * 86400000 : 0.75 * 3600000;
   const naermest = (pts, t) => {
     if (!pts.length) return null;
     let a = 0, b = pts.length - 1;
@@ -5804,6 +5818,7 @@ function buildWellPanel(){
       wellBusy = false; buildWellPanel();
       if (trApen && trApen.def && trApen.def.kilde === 'dogn') trLast(trApen);
       if (typeof buildBrineChart === 'function') buildBrineChart();   // bruk målt Rb
+      if (eaAapne().includes('bat')) buildEa('bat');
     }, 30);
   } else if (trtData && trtFit && trtFit.ok && !wellBusy && !treffBusy && trtFit.days >= TREFF.minDager &&
              wellKvalitet(trtFit).ok && (!trtTreff || trtTreff.n !== treffNokkel())) {
@@ -6463,7 +6478,113 @@ function eaBro(b){
   eaPek(gs[1], n.map(x => r.px(x.aar)), i => `${n[i].aar} · vanlig ${eaTall(n[i].vanlig.snitt)} °C · hard ${eaTall(n[i].hard.snitt)} °C · fjellvegg ${eaTall(n[i].vegg)} °C`, 'Januar hvert år, etter en uke med kulde', r);
 }
 
-// ── 5. Spart mot den gamle varmepumpa ──
+// ── 5. Brønnen som batteri (v74) ──
+// Vannet i hullet er et lite lager (WELL.Cb·L ≈ 4 kWh per grad, tidskonstant Cb·R2 ≈ 1 time), og fjellet er det store lageret som
+// lader det. brTilstand regner vannets temperatur og varmen fra fjellet med tilpasningen fra «Energibrønn · egenskaper», og hvile(h):
+// veggen h sekunder fram i tid hvis uttaket stanser nå. Tilstanden regnes her og ikke i wellFit, så den også finnes når
+// tilpasningen er eldre enn dataene (sommer). Prøvd mot en uavhengig Laplace-løsning, se BR-prøven i bat_test.cjs.
+const BR = {
+  tomt: 0,                // °C i vannet: under dette begynner det å fryse is på kollektoren
+  alarm: -8,              // °C, BT11: alarmgrensen for kuldebærer ut (meny 7.1.2.8)
+  cop: 4.2,               // COP ved full fart i kulda, som i brønnprognosen: gir det meste pumpa henter fra brønnen
+  // Nytt grunnvann som kommer inn med T₀ og blander seg i hullet. Målingene passer best med null: med vann fritt i tilpasningen ble
+  // mengden negativ (eksport 21.12.2026). Den øvre grensen er vannet som trengs hvis fjellet selv bare leder lamFjell, det meste som er
+  // vanlig for gneis. Full tilpasning med vann ga 138–237 l/t for effektiv λ 4,44–5,03, dvs. 150 l/t per W/mK over lamFjell (± 5 %).
+  // Vann som bare sirkulerer i hullet eller i sprekkene nær det, gir høyere λ og er ikke med.
+  lamFjell: 3.5, ltPerLam: 150, whPerLK: 1.163,
+};
+let brHusk = null;
+function brTilstand(fit, data){
+  if (!fit || !Number.isFinite(fit.lambda) || !(fit.R2 > 0) || !Number.isFinite(fit.T0)) return null;
+  const nokkel = [trtGrunnlag, fit.lambda, fit.R2, fit.T0];
+  if (brHusk && brHusk.nokkel.every((v, i) => v === nokkel[i])) return brHusk;
+  const d = trtToBins(data); if (!d || d.bins.length < 96) return null;
+  const W = WELL, H = d.binSec, N = d.bins[d.bins.length - 1][0] + 1, k = W.rb * W.rb * W.C / (4 * fit.lambda), fl = 4 * Math.PI * fit.lambda;
+  const q = new Array(N).fill(null); for (const b of d.bins) q[b[0]] = b[1];
+  for (let i = 0; i < N; i++) if (q[i] === null) { let e = i; while (q[e] === null) e++; const v = i ? (q[i - 1] + q[e]) / 2 : q[e]; while (i < e) q[i++] = v; }   // hull: snittet av kantene
+  // Uttaket før vinduet: per måned til loggen startet, så per døgn. [fra s, til s, W/m] regnet fra vinduets start
+  const for_ = [], h = d.hist, dg = h ? h.q.filter(Number.isFinite) : [], h0 = h && dg.length ? Math.min(h.base, d.base) : d.base;
+  for (const [a, b, v] of W.forMnd) { const z = Math.min(b, h0); if (a < z) for_.push([(a - d.base) / 1000, (z - d.base) / 1000, v]); }
+  if (dg.length) { const m = eaSn(dg); h.q.forEach((v, i) => { const a = h.base + i * EA_D, z = Math.min(a + EA_D, d.base); if (a < z) for_.push([(a - d.base) / 1000, (z - d.base) / 1000, (Number.isFinite(v) ? v : m) / 10]); }); }
+  const fraFor = t => for_.reduce((u, [a, b, v]) => u + v * (wellE1(k / (t - a)) - wellE1(k / Math.max(1, t - b))), 0) / fl;
+  // Samme kobling som i wellFit: vegg --R2--> vann i hullet, og fjellet svarer på varmen inn i vannet (qw)
+  const g = Float64Array.from({ length: N }, (_, i) => wellE1(k / ((i + .5) * H)) / fl), dq = new Float64Array(N), e = Math.exp(-H / (W.Cb * fit.R2));
+  const S = { vann: new Float64Array(N), vegg: new Float64Array(N), qw: new Float64Array(N) };
+  let vann = fit.T0 - (for_.length ? for_[for_.length - 1][2] : 0) * fit.R2, qw = 0, foer = 0, F = 0;
+  for (let n = 0; n < N; n++) {
+    if (n % 24 === 0) F = fraFor((n + 12) * H);                                      // forhistorien endrer seg sakte: hver 6. time holder
+    let s = F; for (let i = 0; i < n; i++) s += dq[i] * g[n - i];
+    const vegg = fit.T0 - s, mal = vegg - fit.R2 * q[n]; vann = mal + (vann - mal) * e;
+    qw = (vegg - vann) / fit.R2; dq[n] = qw - foer; foer = qw; S.vann[n] = vann; S.vegg[n] = vegg; S.qw[n] = qw;
+  }
+  // m: antall kvarter inn i vinduet uttaket stanser etter (N er nå)
+  const hvile = (t, m = N) => { const T = m * H + t; let s = fraFor(T); for (let i = 0; i < m; i++) if (dq[i]) s += dq[i] * wellE1(k / (T - i * H)) / fl;
+    return fit.T0 - s + S.qw[m - 1] * wellE1(k / t) / fl; };
+  // Største jevne uttak (W/m) i t sekunder før vannet når BR.tomt, eller BT11 når alarmgrensen. Gjelder fra ca. 6 timer (tidskonstanten er 1 time)
+  const taaler = (t, fra = N) => { const T = hvile(t, fra), r = wellE1(k / t) / fl + fit.R2; let lo = 0, hi = Math.max(0, (T - BR.tomt) / r);
+    const bt11 = x => { const v = T - x * r, m = Math.max(W.mcpGulv, x * W.L / W.dTauto); return v - x * (wellRv(fit, m) - fit.R2 + wellKaldDR(fit, v)) - x * W.L / (2 * m); };
+    if (bt11(hi) >= BR.alarm) return hi;
+    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (bt11(m) >= BR.alarm) lo = m; else hi = m; } return lo; };
+  return brHusk = { nokkel, t: d.base + N * H * 1000, vann, vegg: vann + qw * fit.R2, q: q[N - 1], qw, hvile, taaler, S, uttak: q, base: d.base, H, N };
+}
+const brTilsig = fit => Math.max(0, Math.round((fit.lambda - BR.lamFjell) * BR.ltPerLam / 10) * 10);          // øvre grense, l/t
+// Siste måned: fire punkt i døgnet, hvert er snittet av seks timer (trykk og hold på tallene). «Tåler» og «etter én uke stans» har ett i døgnet.
+const BR_DOGN = 30;
+const brFit = () => trtFit && trtFit.ok && wellKvalitet(trtFit).ok ? trtFit : wellSiste();
+const brNaa = () => { const f = trtData && brFit(); return f ? brTilstand(f, trtData) : null; };
+function brSerie(s, timer, f){
+  const st = timer * 3600000, ut = [];
+  for (let a = Math.floor((s.t - BR_DOGN * EA_D) / st) * st + st; a < s.t; a += st) {
+    const i0 = Math.max(0, Math.round((a - s.base) / 1000 / s.H)), i1 = Math.min(s.N, Math.round((a + st - s.base) / 1000 / s.H));
+    if (i1 > i0) ut.push({ t: s.base + (i0 + i1) / 2 * s.H * 1000, v: f(i0, i1) });
+  }
+  return ut;
+}
+const brSnitt = (a, i0, i1) => { let u = 0; for (let i = i0; i < i1; i++) u += a[i]; return u / (i1 - i0); };
+const brPst = (s, T) => Math.max(0, Math.min(1, (T - BR.tomt) / (s.nokkel[3] - BR.tomt))) * 100;
+const brKw = x => x * WELL.L / 1000;
+const BR_SERIE = {                                       // [linjenavn, timer per punkt, (tilstand, i0, i1) → verdi]
+  batNiva: [['Vannet i hullet', 6, (s, a, b) => brPst(s, brSnitt(s.S.vann, a, b))], ['Fjellet ved hullet', 6, (s, a, b) => brPst(s, brSnitt(s.S.vegg, a, b)), true]],
+  batKwh: [['', 6, (s, a, b) => Math.max(0, brSnitt(s.S.vann, a, b) - BR.tomt) * WELL.Cb * WELL.L / 3.6e6]],
+  batLad: [['Fjellet lader', 6, (s, a, b) => brKw(brSnitt(s.S.qw, a, b))], ['Pumpa henter', 6, (s, a, b) => Math.max(0, brKw(brSnitt(s.uttak, a, b)))]],
+  batMnd: [['', 24, (s, a, b) => brKw(s.taaler(30 * 86400, b))]],
+  batHvile: [['', 24, (s, a, b) => brPst(s, s.hvile(7 * 86400, b))]],
+};
+function trBatData(id){
+  const s = brNaa(), nu = Date.now(), t1 = s ? Math.max(s.t, nu - 86400000) : nu;
+  return { oppl: 'b', t0: (s ? s.t : nu) - BR_DOGN * EA_D, t1, linjer: s ? BR_SERIE[id].map(([navn, timer, f, stiplet]) => ({ navn, stiplet, pts: brSerie(s, timer, (a, b) => f(s, a, b)) })) : [{ navn: '', pts: [] }] };
+}
+function eaBat(b){
+  const fit = brFit(), s = brNaa();
+  if (!s) { b.innerHTML = eaMeld('Vises når brønnens egenskaper er regnet ut'); return; }
+  const kw = brKw, perK = WELL.Cb * WELL.L / 3.6e6, full = fit.T0 - BR.tomt, inne = Math.max(0, s.vann - BR.tomt), T = 3600, D = 24 * T;
+  const pumpe = CPR_KW_MAX * (1 - 1 / BR.cop), vann = brTilsig(fit), gammel = Date.now() - s.t > 2 * T * 1000, kl = new Date(s.t).toLocaleString('nb-NO', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const tid = [[6 * T, '6 t', '6 timer'], [12 * T, '12 t', '12 timer'], [D, '1 d', 'ett døgn'], [3 * D, '3 d', 'tre døgn'], [7 * D, '1 u', 'én uke'], [14 * D, '2 u', 'to uker'], [30 * D, '1 md', 'én måned'], [90 * D, '3 md', 'tre måneder']];
+  const p = tid.map(([t]) => kw(s.taaler(t))), maaned = p[6];
+  b.innerHTML = eaFlis([
+    ['Ladenivå, vann i hullet', eaTall(Math.min(1, inne / full) * 100, 0), '%', `${eaTall(s.vann)} °C · fullt er ${eaTall(fit.T0)} °C, tomt er ${eaTall(BR.tomt, 0)} °C`],
+    ['Lagret i vannet', eaTall(inne * perK, 0), 'kWh', `${eaTall(full * perK, 0)} kWh når det er fullt`],
+    [gammel ? `Fjellet lader · ${kl}` : 'Fjellet lader nå', eaTall(kw(s.qw)), 'kW', `pumpa henter ${eaTall(Math.max(0, kw(s.q)))} kW`],
+    ['Tåler i én måned', eaTall(maaned), 'kW', `pumpa henter høyst ${eaTall(pumpe)} kW`],
+    ['Etter én uke stans', eaTall(Math.min(1, (s.hvile(7 * D) - BR.tomt) / full) * 100, 0), '%', `${eaTall(s.hvile(7 * D))} °C i vannet`],
+    ['Nytt grunnvann, anslag', vann ? `0–${vann}` : '0', 'l/t', vann ? `gir høyst ${eaTall(vann * BR.whPerLK * Math.max(0, fit.T0 - s.vann) / 1000)} kW ved dette ladenivået` : 'fjellet alene forklarer målingene'],
+  ]) + '<div class="ws-lab ea-h">Ladenivå siste måned</div><div>' + eaLes + '</div>' + eaLg([['━', '#34d399', 'vannet i hullet'], ['┅', '#fbbf24', 'fjellet ved hullet']])
+    + '<div class="ws-lab ea-h">Største jevne uttak brønnen tåler</div><div>' + eaLes + '</div>' + eaLg([['━', '#38bdf8', 'brønnen tåler'], ['┅', '#fbbf24', `pumpa henter høyst ${eaTall(pumpe)} kW`]]);
+  [['Ladenivå', 'batNiva'], ['Lagret i vannet', 'batKwh'], ['Varme fra fjellet og til pumpa', 'batLad'], ['Tåler i én måned', 'batMnd'], ['Ladenivå etter én uke stans', 'batHvile'], ['Nytt grunnvann, øvre grense', 'batTilsig']]
+    .forEach(([navn, id], i) => { const e = b.querySelectorAll('.ea-k')[i]; e.dataset.tr = id; btt(e, navn, id); });
+  const gs = b.querySelectorAll('.ea-g'), H = trBatData('batNiva'), dg = []; { const m = new Date(H.t0); m.setHours(24, 0, 0, 0); for (; m < H.t1; m.setDate(m.getDate() + 1)) if (m.getDay() === 1) dg.push([+m, `${m.getDate()}.${m.getMonth() + 1}.`]); }
+  const v = H.linjer[0].pts, w = H.linjer[1].pts, h = eaRamme(gs[0], 150, { lo: 0, hi: 100 }, { lo: H.t0, hi: s.t }, dg, '%', 'Ladenivå i brønnen siste måned');
+  h.g += `<polygon points="${[[v[0].t, 0], ...v.map(q => [q.t, q.v]), [v[v.length - 1].t, 0]].map(q => h.f1(h.px(q[0])) + ',' + h.f1(h.py(q[1]))).join(' ')}" fill="rgba(52,211,153,.16)"/>` + h.kurve(w.map(q => [q.t, q.v]), '#fbbf24', 'stroke-dasharray="4,3"') + h.kurve(v.map(q => [q.t, q.v]), '#34d399');
+  gs[0].innerHTML = h.g + '</svg>';
+  const lav = v.reduce((a, q) => q.v < a.v ? q : a);
+  eaPek(gs[0], v.map(q => h.px(q.t)), i => `${trTid(v[i].t, 'b')} · ${eaTall(v[i].v, 0)} % · fjellet ved hullet ${eaTall(w[i].v, 0)} %`, `Lavest ${eaTall(lav.v, 0)} %, ${trTid(lav.t, 'b')}`, h);
+  const g = gs[1], x = t => Math.log(t), o = eaRamme(g, 170, { lo: 0, hi: Math.max(...p, pumpe) * 1.05 }, { lo: x(tid[0][0]) - .15, hi: x(tid[7][0]) + .25 }, tid.map(q => [x(q[0]), q[1]]), 'kW fra brønnen', 'Største uttak brønnen tåler, etter varighet');
+  o.g += o.kurve(tid.map((q, i) => [x(q[0]), p[i]]), '#38bdf8') + tid.map((q, i) => `<circle cx="${o.f1(o.px(x(q[0])))}" cy="${o.f1(o.py(p[i]))}" r="2.6" fill="#38bdf8"/>`).join('') + o.strek(o.PL, o.py(pumpe), o.W - o.PR, o.py(pumpe), '#fbbf24', 'stroke-width="1.5" stroke-dasharray="4,3"');
+  g.innerHTML = o.g + '</svg>';
+  eaPek(g, tid.map(q => o.px(x(q[0]))), i => `${tid[i][2]} · ${eaTall(p[i])} kW · ${eaTall(p[i] * tid[i][0] / T, 0)} kWh i alt`, `Regnet fra tilstanden ${kl}`, o);
+}
+
+// ── 6. Spart mot den gamle varmepumpa ──
 // Samme regnestykke som nibe_benchmark: den gamle pumpa ville brukt romvarme / copGammel + tappevann / copGammelTapp, og NIBE brukte ev + et.
 function eaSpa(b){
   const dager = eaSiste(eaDogn.d, eaValg.spa), gr = eaGrupper(dager, eaValg.spa === '30' ? 'd' : 'm');
@@ -6479,7 +6600,7 @@ function eaSpa(b){
   eaPek(g, gr.map((x, i) => o.px(i)), i => `${gr[i].navn} · NIBE ${eaTall(gr[i].ev + gr[i].et, 0)} kWh · gammel ${eaTall(gmlV(gr[i]) + gmlT(gr[i]), 0)} kWh · spart ${eaTall(kroner(gr[i].d), 0)} kr`, `${eaDatoA(dager[0].n)}–${eaDatoA(dager[dager.length - 1].n)} · romvarme og tappevann`, o);
 }
 
-// ── 6. Hendelser ──
+// ── 7. Hendelser ──
 let eaHenAntall = 40;                                  // hvor mange som vises, øker med «VIS … ELDRE»
 function eaHen(b){
   b.textContent = '';
@@ -6509,13 +6630,13 @@ function eaHen(b){
     f.addEventListener('click', () => { eaHenAntall += 40; buildEa('hen'); }); b.appendChild(f); }
 }
 
-const EA_FANE = { sig: eaSig, cop: eaCop, ene: eaEne, bro: eaBro, spa: eaSpa, hen: eaHen };
+const EA_FANE = { sig: eaSig, cop: eaCop, ene: eaEne, bro: eaBro, bat: eaBat, spa: eaSpa, hen: eaHen };
 const eaAapne = () => [...document.querySelectorAll('.cfb.open[data-eab]')].map(e => e.dataset.eab);
 function buildEa(bare){
   for (const id of eaAapne()) {
     if (bare && id !== bare) continue;
     const b = document.querySelector(`[data-eab="${id}"] > div`);
-    if (id !== 'hen' && !eaDogn) { b.innerHTML = eaMeld(eaFeil || 'Henter døgnverdier'); continue; }
+    if (id !== 'hen' && id !== 'bat' && !eaDogn) { b.innerHTML = eaMeld(eaFeil || 'Henter døgnverdier'); continue; }
     try { EA_FANE[id](b); } catch (e) { b.innerHTML = eaMeld('Kunne ikke regne ut dette nå'); console.warn('Energianalyse', id, e); }
   }
 }
