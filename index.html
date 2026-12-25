@@ -15,7 +15,7 @@
 <meta name="referrer" content="no-referrer"/>
 <!-- Sikkerhet (v66): bare scriptet i denne fila får kjøre, og siden kan bare hente data fra Homey-skyen og sin egen adresse. sha256 er fingeravtrykket av
      scriptet. Endres én bokstav i det, må fingeravtrykket regnes ut på nytt med «node verktoy/csp.mjs», ellers stopper appen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u+6Aj0Az1y+ykqwENHgzT/cBEs5eWS95M4M4H2g9QWE='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5eMAw4baBV6msnCU4IxR2s79BPA5RAfITNO2A5GXkjc='; style-src 'unsafe-inline'; font-src 'self'; img-src data: blob:; connect-src 'self' https://*.connect.athom.com; base-uri 'none'; form-action 'none'; object-src 'none'"/>
 <style>
 @font-face{font-family:'DM Mono';font-weight:300;font-display:swap;src:url(fonts/dm-mono-300.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:400;font-display:swap;src:url(fonts/dm-mono-400.woff2) format('woff2')}
@@ -691,7 +691,7 @@ label.ex-r>span{flex:1;min-width:0}
       <div class="cfb" id="ea-bat" data-eab="bat"><div></div></div>
     </div>
     <div class="cfg">
-      <button class="cft" type="button" data-fane="spa" aria-expanded="false" aria-controls="ea-spa"><span>💰 Spart mot gammel varmepumpe</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="cft" type="button" data-fane="spa" aria-expanded="false" aria-controls="ea-spa"><span>💰 Spart mot direkte el</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
       <div class="cfb" id="ea-spa" data-eab="spa"><div></div></div>
     </div>
     <div class="cfg">
@@ -777,14 +777,14 @@ if (window.top !== window.self) { document.documentElement.textContent = ''; thr
 // ── App-versjon ──
 // Øk dette tallet hver gang du laster opp en ny versjon til GitHub.
 // Vises under ⚙ Tilkobling, så du kan se om mobilen kjører nyeste fil.
-const APP_VERSION = 74;   // v74: brønnen som batteri, og anslag for nytt grunnvann. v73: besparelsen gjelder både romvarme og tappevann. v72: termisk effekt når en kald tank lades, brønnprognosen uten kalde målinger, og vekking i Safari. v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
+const APP_VERSION = 75;   // v75: besparelsen regnes mot direkte el, med og uten Norgespris, og 20 år fram. v74: brønnen som batteri, og anslag for nytt grunnvann. v73: besparelsen gjelder både romvarme og tappevann. v72: termisk effekt når en kald tank lades, brønnprognosen uten kalde målinger, og vekking i Safari. v71: lesbar tekst i alle figurene, liggende skjerm og skjermleser.
                           // v70: rettelser etter gjennomgang 4.
                           // v69 (22.12.2026): COP for tappevann og total SCOP mot forventet, tydelig prognose for brønnvæsken, statusteksten
                           // ved feil vises, og hentingen stopper ikke opp når Nibe Live har stått.
                           // v68 (22.12.2026): rettelser etter gjennomgangen med flere agenter. Raskere brønnberegning, tydelig beskjed når tall er
                           // gamle, en avvist nøkkel stopper ikke hentingen, «Glem nøkkelen», desimalkomma og bedre lesbarhet på iPhone.
                           // v67 (22.12.2026): alarmkodene har klar tekst med «Normalt», «Følg med» eller «Sjekk nå» (ALARMKODE).
-                          // Årsskifte: strømprisen følger året (EA.kr), måneder og datoer viser årstall når perioden går over nyttår,
+                          // Årsskifte: strømprisen følger datoen (EA.pris), måneder og datoer viser årstall når perioden går over nyttår,
                           // og døgn eldre enn tre år er med i totalene som månedssummer (nibe_dogn 1.2).
                           // v66 (22.12.2026): seks nye nedtrekksfaner under «Analyse» (se ENERGIANALYSE), fra døgnarkivet i nibe_dogn.
                           // Rettet: elpatronen er med i målt varmeeffekt (BT12 sitter før den), kapasiteten er 8,5 kW som målt,
@@ -6165,12 +6165,19 @@ const EA = {
   dut: -8.8,             // °C, dimensjonerende utetemperatur (Bergen)
   maksUsikker: 1.5,      // kW – er behovet ved dut mer usikkert enn dette, vises ikke energisignaturen
   varmMaks: 10,          // °C – mildere døgn styres av sol, tappevann og tregheten i gulvet. Med grense 8–10 °C gir 30, 60 og 90 døgn samme svar
-  // Gammel luft/vann-varmepumpe, samme verdier som nibe_benchmark. Romvarme: oppgitt av eieren. Tappevann: anslag (1,2–1,6), ikke målt.
-  // Den varmet vannet til 70 °C og lå under 1,9.
-  copGammel: 1.9, copGammelTapp: 1.4,
-  // kr/kWh fra og med dato, nyeste sist: Norgespris + energiledd BKK vektet etter timer. Legg til en linje når prisene endres.
-  //   2026: 0,50 + 0,34 (0,4613 hverdag kl. 6–22, ellers 0,2329) · 2027: 0,5625 + 0,407 (0,60 hverdag kl. 8–20, ellers 0,30)
-  kr: [[Date.UTC(2026, 0, 1) / 86400000, 0.84], [Date.UTC(2027, 0, 1) / 86400000, 0.97]],
+  // Strømpris i kr/kWh med mva, fra og med dato: [dato, Norgespris, spotpris etter strømstøtte, energiledd BKK]. Legg til en linje når
+  // prisene endres. Siste linje er utgangspunktet for årene etter (EA.vekst).
+  //   Spot 2026: målt snitt per måned i NO5 (hvakosterstrommen.no). 2027: snittet siste 12 måneder, vektet etter varmebehovet.
+  //   Energiledd: 2026 0,4613 hverdag kl. 6–22, ellers 0,2329 · 2027 0,60 hverdag kl. 8–20, ellers 0,30. Vektet etter timer.
+  pris: [['2026-05-01', .50, .96, .34], ['2026-06-01', .50, .79, .34], ['2026-07-01', .50, .98, .34], ['2026-08-01', .50, .99, .34], ['2026-09-01', .50, .98, .34],
+    ['2026-10-01', .50, 1.00, .34], ['2026-11-01', .50, 1.13, .34], ['2026-12-01', .50, 1.13, .34], ['2027-01-01', .5625, 1.04, .407]].map(([d, ...p]) => [Date.parse(d) / 86400000, ...p]),
+  // Forutsetninger for årene etter siste linje, i løpende kroner og uten rente. Norgesprisen øker med 5 øre + mva i året, som fra 2026 til
+  // 2027, til den når spotprisen, og faller da bort. Nettleien: NVE venter 38 % reell vekst på Vestlandet 2026–2034, og med prisvekst og
+  // hoppet i 2027 trukket fra blir det ca. 5 % i året. Spotprisen følger vanlig prisvekst.
+  vekst: { norges: .0625, nett: .05, spot: .02 },
+  investert: 246719, start: Date.UTC(2026, 4, 17) / 86400000, aar: 20,       // kr etter tilskudd, oppstart og regneperiode
+  // kWh strøm spart mot direkte el per måned i et vanlig år: 17 000 kWh romvarme med COP 5,42 og 2 730 kWh tappevann med COP 3,9
+  spartMnd: [2293, 2130, 2043, 1384, 913, 555, 399, 415, 658, 1211, 1705, 2188],
   // Målt virkningsgrad mot Carnot i rene varmetimer 14.–21.12.2026 (90 timer, 20–85 Hz): COP = (a + b·Hz)·Tk/(Tk − Tb), der Tk er
   // BT12 og Tb snittet av BT10 og BT11 i kelvin. Avviket var ± 1,3 % fra time til time. Dette er fasiten senere målinger holdes mot.
   ref: { a: 0.5599, b: -0.000783, s: 0.013 },
@@ -6216,7 +6223,13 @@ try { const v = JSON.parse(localStorage.getItem('eaValg') || '{}'); for (const k
 const eaSn = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN;
 const eaSum = (d, f) => d.reduce((s, x) => s + (f(x) || 0), 0);
 const eaTall = (x, d = 1) => Number.isFinite(x) ? kom(x, d).replace(/^-(?=[0,]*$)/, '').replace('-', '−') : '–';
-const eaPris = n => EA.kr.reduce((p, [fra, kr]) => n >= fra ? kr : p, EA.kr[0][1]);
+// Prisen døgn n: { med, uten } Norgespris, begge med energiledd. norges = false når Norgesprisen har nådd spotprisen og er falt bort
+function eaPris(n){
+  const P = EA.pris, [fra, norges, spot, nett] = P.reduce((p, q) => n >= q[0] ? q : p, P[0]), aar = d => new Date(d * EA_D).getUTCFullYear();
+  const k = fra === P[P.length - 1][0] ? Math.max(0, aar(n) - aar(fra)) : 0, V = EA.vekst;
+  const no = norges + V.norges * k, sp = spot * (1 + V.spot) ** k, ne = nett * (1 + V.nett) ** k;
+  return { med: Math.min(no, sp) + ne, uten: sp + ne, norges: no < sp };
+}
 // Dato med årstall når den er fra et annet år enn i dag
 const eaDatoA = n => { const y = new Date(n * EA_D).getUTCFullYear(); return eaDato(n) + (y !== new Date().getUTCFullYear() ? y : ''); };
 const eaDato = n => { const d = new Date(n * EA_D); return `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`; };
@@ -6584,20 +6597,46 @@ function eaBat(b){
   eaPek(g, tid.map(q => o.px(x(q[0]))), i => `${tid[i][2]} · ${eaTall(p[i])} kW · ${eaTall(p[i] * tid[i][0] / T, 0)} kWh i alt`, `Regnet fra tilstanden ${kl}`, o);
 }
 
-// ── 6. Spart mot den gamle varmepumpa ──
-// Samme regnestykke som nibe_benchmark: den gamle pumpa ville brukt romvarme / copGammel + tappevann / copGammelTapp, og NIBE brukte ev + et.
+// ── 6. Spart mot direkte el ──
+// Direkte el gir én kWh varme per kWh strøm, så besparelsen er levert varme minus strømmen NIBE brukte.
+const eaSpart = x => (x.pv || 0) + (x.pt || 0) - (x.ev || 0) - (x.et || 0);
+// Oppsummert besparelse minus investeringen: målte døgn først, deretter et vanlig år (EA.spartMnd) med prisene fra eaPris
+function eaNedbetaling(dager){
+  const sum = { med: -EA.investert, uten: -EA.investert }, null0 = {}, pkt = [], maalt = new Map(dager.map(x => [x.n, eaSpart(x)])), siste = dager[dager.length - 1].n;
+  const d0 = new Date(EA.start * EA_D), slutt = Date.UTC(d0.getUTCFullYear() + EA.aar, d0.getUTCMonth(), d0.getUTCDate()) / EA_D;
+  let bort = null, gevinst = null;
+  for (let n = EA.start; n <= slutt || (n < slutt + 40 * 365 && !(null0.med && null0.uten)); n++) {
+    const d = new Date(n * EA_D), aar = d.getUTCFullYear(), m = d.getUTCMonth(), p = eaPris(n);
+    if (n === EA.start || n === slutt || (n < slutt && !m && d.getUTCDate() === 1)) pkt.push({ n, ...sum });
+    if (n === slutt) gevinst = { ...sum };
+    if (!p.norges && !bort) bort = aar;
+    const kwh = n <= siste ? maalt.get(n) || 0 : EA.spartMnd[m] / new Date(Date.UTC(aar, m + 1, 0)).getUTCDate();
+    for (const k of ['med', 'uten']) { sum[k] += kwh * p[k]; if (!null0[k] && sum[k] >= 0) null0[k] = n; }
+  }
+  return { pkt, null0, gevinst, bort };
+}
+const eaTusen = x => Math.round(x / 1000) ? eaTall(x / 1000, 0) + ' 000' : '0';           // anslag vises i hele tusen
 function eaSpa(b){
-  const dager = eaSiste(eaDogn.d, eaValg.spa), gr = eaGrupper(dager, eaValg.spa === '30' ? 'd' : 'm');
-  const gmlV = x => (x.pv || 0) / EA.copGammel, gmlT = x => (x.pt || 0) / EA.copGammelTapp, spart = x => gmlV(x) + gmlT(x) - (x.ev || 0) - (x.et || 0);
-  const sum = f => eaSum(dager, f), kroner = d => eaSum(d, x => spart(x) * eaPris(x.n)), kwh = sum(spart), kr = kroner(dager);
-  const del = (navn, gammel, varme, strom, cop, merke) => [navn, eaTall(sum(gammel) - sum(strom), 0), 'kWh spart', `COP ${eaTall(sum(varme) / sum(strom))} mot ${eaTall(cop)}${merke}`];
+  const dager = eaSiste(eaDogn.d, eaValg.spa), gr = eaGrupper(dager, eaValg.spa === '30' ? 'd' : 'm'), kroner = (d, k) => eaSum(d, x => eaSpart(x) * eaPris(x.n)[k]);
+  const kwh = eaSum(dager, eaSpart), el = eaSum(dager, x => (x.pv || 0) + (x.pt || 0)), N = eaNedbetaling(eaDogn.d), F = { med: '#34d399', uten: '#fbbf24', spart: 'rgba(148,163,184,.38)' };
+  const spart = k => ['Spart ' + k + ' Norgespris', eaTall(kroner(dager, k), 0), 'kr', `ved ${eaTall(kroner(dager, k) / kwh * 100, 0)} øre/kWh med energiledd`];
+  const ned = k => ['Nedbetalt ' + k + ' Norgespris', N.null0[k] ? String(new Date(N.null0[k] * EA_D).getUTCFullYear()) : '–', '', N.null0[k] ? `etter ${eaTall((N.null0[k] - EA.start) / 365.25)} år` : 'ikke i overskuelig framtid'];
+  const gev = k => [`Etter ${EA.aar} år ${k} Norgespris`, eaTusen(N.gevinst[k]), 'kr', 'når investeringen er trukket fra'];
   b.innerHTML = eaKnapp('spa', [['30', '30 D'], ['365', '1 ÅR'], ['alt', 'ALT']]) + eaFlis([
-    ['Spart strøm', eaTall(kwh, 0), 'kWh', `${eaTall(kwh / sum(x => gmlV(x) + gmlT(x)) * 100, 0)} % mindre, varme og tappevann`],
-    ['Spart', eaTall(kr, 0), 'kr', `ved ${eaTall(kr / kwh * 100, 0)} øre/kWh med energiledd`],
-    del('Romvarme', gmlV, x => x.pv, x => x.ev, EA.copGammel, ''), del('Tappevann', gmlT, x => x.pt, x => x.et, EA.copGammelTapp, ' (anslag)'),
-  ]) + eaLes + eaLg([['▮', EA_F.v, 'NIBE romvarme'], ['▮', EA_F.t, 'NIBE tappevann'], ['▮', 'rgba(148,163,184,.38)', 'spart mot gammel varmepumpe']]);
-  const g = b.querySelector('.ea-g'), o = eaSoyler(g, 160, gr, x => [[x.ev, EA_F.v], [x.et, EA_F.t], [spart(x), 'rgba(148,163,184,.38)']], 'kWh strøm', 'Strøm til romvarme og tappevann, ny og gammel varmepumpe'); g.innerHTML = o.g + '</svg>';
-  eaPek(g, gr.map((x, i) => o.px(i)), i => `${gr[i].navn} · NIBE ${eaTall(gr[i].ev + gr[i].et, 0)} kWh · gammel ${eaTall(gmlV(gr[i]) + gmlT(gr[i]), 0)} kWh · spart ${eaTall(kroner(gr[i].d), 0)} kr`, `${eaDatoA(dager[0].n)}–${eaDatoA(dager[dager.length - 1].n)} · romvarme og tappevann`, o);
+    ['Spart strøm', eaTall(kwh, 0), 'kWh', `${eaTall(kwh / el * 100, 0)} % mindre enn direkte el`],
+    ['Direkte el ville brukt', eaTall(el, 0), 'kWh', `NIBE brukte ${eaTall(el - kwh, 0)} kWh`], spart('med'), spart('uten'),
+  ]) + '<div>' + eaLes + '</div>' + eaLg([['▮', EA_F.v, 'NIBE romvarme'], ['▮', EA_F.t, 'NIBE tappevann'], ['▮', F.spart, 'spart mot direkte el']])
+    + '<div class="ws-lab ea-h">Nedbetaling av anlegget</div>' + eaFlis([ned('med'), ned('uten'), gev('med'), gev('uten')])
+    + '<div>' + eaLes + '</div>' + eaLg([['━', F.med, 'med Norgespris'], ['━', F.uten, 'uten Norgespris, spot med strømstøtte']])
+    + `<div class="ea-t" style="margin-top:10px">Anslag i løpende kroner, uten rente. Investert ${eaTusen(EA.investert)} kr. Norgesprisen øker ${eaTall(EA.vekst.norges * 100, 2)} øre i året til den når spotprisen${N.bort ? ' i ' + N.bort : ''}, og faller da bort. Nettleien øker ${eaTall(EA.vekst.nett * 100, 0)} % og spotprisen ${eaTall(EA.vekst.spot * 100, 0)} % i året. Høyere kapasitetsledd med direkte el er ikke med.</div>`;
+  const gs = b.querySelectorAll('.ea-g'), o = eaSoyler(gs[0], 160, gr, x => [[x.ev, EA_F.v], [x.et, EA_F.t], [eaSum(x.d, eaSpart), F.spart]], 'kWh strøm', 'Strøm til romvarme og tappevann, NIBE og direkte el'); gs[0].innerHTML = o.g + '</svg>';
+  eaPek(gs[0], gr.map((x, i) => o.px(i)), i => `${gr[i].navn} · spart ${eaTall(eaSum(gr[i].d, eaSpart), 0)} kWh · ${eaTall(kroner(gr[i].d, 'med'), 0)} kr med, ${eaTall(kroner(gr[i].d, 'uten'), 0)} kr uten`, `${eaDatoA(dager[0].n)}–${eaDatoA(dager[dager.length - 1].n)} · romvarme og tappevann`, o);
+  // Tusen kroner, så tallene får plass på aksen
+  const p = N.pkt, aar = n => new Date(n * EA_D).getUTCFullYear(), xt = p.slice(1, -1).filter(q => aar(q.n) % 4 === 0).map(q => [q.n, String(aar(q.n))]);
+  const h = eaRamme(gs[1], 180, { lo: -EA.investert / 1000, hi: Math.max(0, N.gevinst.med, N.gevinst.uten) / 1000 }, { lo: p[0].n, hi: p[p.length - 1].n }, xt, '1000 kr', 'Besparelse mot direkte el minus investeringen, år for år');
+  h.g += h.strek(h.PL, h.py(0), h.W - h.PR, h.py(0), 'rgba(255,255,255,.45)') + ['uten', 'med'].map(k => h.kurve(p.map(q => [q.n, q[k] / 1000]), F[k])).join('');
+  gs[1].innerHTML = h.g + '</svg>';
+  eaPek(gs[1], p.map(q => h.px(q.n)), i => `${eaDatoA(p[i].n)} · ${eaTusen(p[i].med)} kr med · ${eaTusen(p[i].uten)} kr uten`, 'Over streken er anlegget nedbetalt', h);
 }
 
 // ── 7. Hendelser ──
